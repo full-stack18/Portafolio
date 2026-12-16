@@ -1,0 +1,276 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+
+  /* Superficies y fondo (Light) */
+  --bg-canvas: #f8fafc;
+  --bg-header: rgba(248, 250, 252, 0.85);
+  --bg-surface: #ffffff;
+  --bg-surface-elevated: #f1f5f9;
+  --bg-surface-subtle: rgba(241, 245, 249, 0.85);
+  --bg-surface-hover: #e2e8f0;
+
+  /* Bordes (Light) */
+  --border-subtle: rgba(203, 213, 225, 0.85);
+  --border-strong: #cbd5e1;
+
+  /* Texto (Light) */
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+
+  /* Acento primario: Sky / Cyan de ingeniería (Light) */
+  --accent-primary: #0284c7;
+  --accent-primary-hover: #0369a1;
+  --accent-secondary: #0891b2;
+  --accent-contrast: #ffffff;
+  --accent-soft-bg: rgba(2, 132, 199, 0.08);
+  --accent-soft-bg-hover: rgba(2, 132, 199, 0.14);
+  --accent-soft-border: rgba(2, 132, 199, 0.28);
+  --accent-soft-text: #0369a1;
+  --accent-ring: rgba(2, 132, 199, 0.55);
+  --accent-shadow: rgba(2, 132, 199, 0.22);
+
+  /* Patrón sutil */
+  --dot-grid-color: rgba(15, 23, 42, 0.08);
+
+  /* Hero spotlight y BorderBeam (Light) */
+  --hero-spotlight-color: rgba(2, 132, 199, 0.085);
+  --hero-spotlight-core: rgba(14, 165, 233, 0.045);
+  --beam-trail: rgba(2, 132, 199, 0.14);
+  --beam-primary: #0284c7;
+  --beam-secondary: #06b6d4;
+}
+
+.dark {
+  /* Superficies y fondo (Dark) */
+  --bg-canvas: #020617;
+  --bg-header: rgba(2, 6, 23, 0.85);
+  --bg-surface: rgba(15, 23, 42, 0.9);
+  --bg-surface-elevated: #0f172a;
+  --bg-surface-subtle: rgba(15, 23, 42, 0.72);
+  --bg-surface-hover: rgba(30, 41, 59, 0.9);
+
+  /* Bordes (Dark) */
+  --border-subtle: rgba(30, 41, 59, 0.8);
+  --border-strong: #334155;
+
+  /* Texto (Dark) */
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+
+  /* Acento primario: Sky / Cyan de ingeniería (Dark) */
+  --accent-primary: #38bdf8;
+  --accent-primary-hover: #7dd3fc;
+  --accent-secondary: #22d3ee;
+  --accent-contrast: #020617;
+  --accent-soft-bg: rgba(56, 189, 248, 0.1);
+  --accent-soft-bg-hover: rgba(56, 189, 248, 0.16);
+  --accent-soft-border: rgba(56, 189, 248, 0.35);
+  --accent-soft-text: #bae6fd;
+  --accent-ring: rgba(56, 189, 248, 0.75);
+  --accent-shadow: rgba(56, 189, 248, 0.2);
+
+  /* Patrón sutil */
+  --dot-grid-color: rgba(148, 163, 184, 0.14);
+
+  /* Hero spotlight y BorderBeam (Dark) */
+  --hero-spotlight-color: rgba(56, 189, 248, 0.13);
+  --hero-spotlight-core: rgba(34, 211, 238, 0.06);
+  --beam-trail: rgba(56, 189, 248, 0.18);
+  --beam-primary: #38bdf8;
+  --beam-secondary: #22d3ee;
+}
+
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::selection {
+  background-color: var(--accent-soft-bg-hover);
+  color: var(--accent-soft-text);
+}
+
+.terminal-dot-grid {
+  background-image: radial-gradient(var(--dot-grid-color) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+.font-pixel {
+  font-family: 'Pixelify Sans', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.project-modal-backdrop {
+  opacity: 1;
+  transition: opacity 200ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+.project-modal-panel {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition:
+    opacity 220ms var(--ease-out),
+    transform 220ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .project-modal-panel {
+    transition: opacity 150ms ease;
+
+    @starting-style {
+      opacity: 0;
+      transform: none;
+    }
+  }
+
+  .border-beam::after {
+    animation: none;
+    opacity: 0;
+  }
+
+  .marquee-track {
+    animation: none !important;
+    transform: none !important;
+    width: 100%;
+  }
+
+  .marquee-row {
+    overflow: visible;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .marquee-list {
+    flex-wrap: wrap;
+    justify-content: center;
+    padding-right: 0;
+  }
+
+  .marquee-track-duplicate {
+    display: none;
+  }
+}
+
+@keyframes marquee-scroll {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.marquee-mask {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    #000 8%,
+    #000 92%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    #000 8%,
+    #000 92%,
+    transparent 100%
+  );
+}
+
+.marquee-track {
+  animation: marquee-scroll 38s linear infinite;
+  will-change: transform;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .marquee-row:hover .marquee-track {
+    animation-play-state: paused;
+  }
+}
+
+.hero-spotlight {
+  opacity: 0;
+  transition: opacity 280ms var(--ease-out);
+  background-image: radial-gradient(
+    560px circle at var(--mouse-x, 50%) var(--mouse-y, 40%),
+    var(--hero-spotlight-color),
+    var(--hero-spotlight-core) 38%,
+    transparent 72%
+  );
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .hero-spotlight[data-active="true"] {
+    opacity: 1;
+  }
+}
+
+@media (hover: none), (pointer: coarse) {
+  .hero-spotlight {
+    display: none;
+  }
+}
+
+@property --border-beam-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes border-beam-spin {
+  to {
+    --border-beam-angle: 360deg;
+  }
+}
+
+.border-beam {
+  position: relative;
+}
+
+.border-beam::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  pointer-events: none;
+  z-index: 10;
+  background: conic-gradient(
+    from var(--border-beam-angle),
+    transparent 0deg,
+    transparent 275deg,
+    var(--beam-trail) 310deg,
+    var(--beam-primary) 338deg,
+    var(--beam-secondary) 352deg,
+    transparent 360deg
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  animation: border-beam-spin 7s linear infinite;
+}
