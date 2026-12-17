@@ -42,7 +42,7 @@
 
 ## Estructura del repositorio
 
-
+```text
 Portafolio/
 └── frontend/           # Aplicación SPA en React + Vite + TypeScript
     ├── public/         # Favicon, logo pixel-art e imágenes estáticas
@@ -51,6 +51,7 @@ Portafolio/
         ├── data/       # Datos del portafolio
         ├── hooks/      # Hooks personalizados
         └── types/      # Definiciones de tipos en TypeScript
+```
 
 
 ## Cómo ejecutarlo en local
@@ -98,7 +99,3 @@ pnpm --dir frontend run build
 * **LinkedIn:** [Juan Pedro Chaupin Sota](https://www.google.com/search?q=https://www.linkedin.com/in/chaupin-sota-juan-pedro-2bb916332)
 * **X / Twitter:** [@Juandev21](https://x.com/Juandev21)
 * **Email:** juanchaupinsota@gmail.com
-
-```
-
-```
