@@ -1,8 +1,23 @@
-import { Command, Menu, Monitor, Moon, Sun, Terminal, X } from 'lucide-react'
-import { motion, useReducedMotion, useScroll, useSpring } from 'motion/react'
+import { setEnabled, unlock } from 'cuelume'
+import { Command, Menu, Monitor, Moon, Sun, Volume2, VolumeX, X } from 'lucide-react'
+import { motion, useReducedMotion } from 'motion/react'
 import type { MouseEvent } from 'react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ThemeMode } from '../types/portfolio'
+
+const SOUND_STORAGE_KEY = 'sound-enabled'
+
+function getInitialSoundEnabled(): boolean {
+  if (typeof window === 'undefined') return true
+  try {
+    const stored = window.localStorage.getItem(SOUND_STORAGE_KEY)
+    if (stored === 'false') return false
+    if (stored === 'true') return true
+  } catch {
+    // Ignorar errores de acceso a almacenamiento
+  }
+  return true
+}
 
 const themeOptions: { value: ThemeMode; label: string; icon: typeof Sun }[] = [
   { value: 'light', label: 'Claro', icon: Sun },
@@ -34,14 +49,25 @@ export function Navbar({
   activeSection = null,
 }: NavbarProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [isScrolled, setIsScrolled] = useState(false)
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(getInitialSoundEnabled)
   const shouldReduceMotion = useReducedMotion()
-  const { scrollYProgress } = useScroll()
-  const smoothProgress = useSpring(scrollYProgress, {
-    stiffness: 300,
-    damping: 35,
-    restDelta: 0.001,
-  })
-  const progressScaleX = shouldReduceMotion ? scrollYProgress : smoothProgress
+
+  useEffect(() => {
+    setEnabled(soundEnabled)
+  }, [soundEnabled])
+
+  useEffect(() => {
+    const handleScroll = () => {
+      setIsScrolled(window.scrollY >= 24)
+    }
+
+    handleScroll()
+    window.addEventListener('scroll', handleScroll, { passive: true })
+    return () => window.removeEventListener('scroll', handleScroll)
+  }, [])
+
+  const showGlass = isScrolled || mobileMenuOpen
 
   const handleThemeSelect = (
     mode: ThemeMode,
@@ -53,22 +79,40 @@ export function Navbar({
     onChangeTheme(mode, { x, y })
   }
 
+  const handleToggleSound = () => {
+    const next = !soundEnabled
+    setSoundEnabled(next)
+    setEnabled(next)
+    if (next) {
+      unlock()
+    }
+    try {
+      window.localStorage.setItem(SOUND_STORAGE_KEY, String(next))
+    } catch {
+      // Ignorar errores de acceso a almacenamiento
+    }
+  }
+
   return (
-    <header className="sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--bg-header)] backdrop-blur-md">
-      <motion.div
-        aria-hidden="true"
-        style={{ scaleX: progressScaleX }}
-        className="pointer-events-none absolute inset-x-0 top-0 h-[2px] origin-left bg-gradient-to-r from-sky-500 via-cyan-400 to-sky-400 dark:from-sky-400 dark:via-cyan-300 dark:to-sky-400"
-      />
+    <header
+      className={`sticky top-0 z-40 border-b transition-[background-color,border-color,box-shadow,backdrop-filter] duration-300 ease-[var(--ease-out)] ${
+        showGlass
+          ? 'border-[var(--border-subtle)] bg-slate-50/72 shadow-[0_4px_20px_-8px_rgba(15,23,42,0.08)] backdrop-blur-md dark:bg-slate-950/65 dark:shadow-[0_4px_24px_-8px_rgba(2,6,23,0.55)]'
+          : 'border-transparent bg-transparent shadow-none'
+      }`}
+    >
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
         <a
           href="#inicio"
-          className="group flex items-center gap-2.5 rounded-lg text-sm font-semibold tracking-tight text-[var(--text-primary)] transition-[color,transform] duration-[160ms] ease-[var(--ease-out)] hover:text-[var(--accent-primary)] active:scale-[0.98] motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-canvas)]"
+          data-cuelume-navigate=""
+          aria-label={`${developerName} - Inicio`}
+          className="group -my-1 flex items-center rounded-lg transition-all duration-300 ease-out hover:scale-105 hover:brightness-110 hover:drop-shadow-[0_0_12px_rgba(56,189,248,0.65)] active:scale-95 motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-canvas)]"
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] text-[var(--accent-primary)] transition-[background-color,border-color] duration-[160ms] ease-[var(--ease-out)] group-hover:bg-[var(--accent-soft-bg-hover)]">
-            <Terminal className="h-4 w-4" />
-          </span>
-          <span>{developerName}</span>
+          <img
+            src="/logo-jdev.png"
+            alt="Jdev"
+            className="h-11 sm:h-12 w-auto object-contain drop-shadow-[0_1px_2px_rgba(2,132,199,0.45)] dark:drop-shadow-none [image-rendering:pixelated]"
+          />
         </a>
 
         {/* Navegación de escritorio */}
@@ -79,11 +123,12 @@ export function Navbar({
               <a
                 key={link.href}
                 href={link.href}
+                data-cuelume-navigate=""
                 aria-current={isActive ? 'location' : undefined}
                 className={`relative rounded-lg px-3 py-1.5 text-sm font-medium transition-[color,background-color,transform] duration-[160ms] ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-canvas)] ${
                   isActive
                     ? 'text-[var(--accent-primary)]'
-                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-elevated)] hover:text-[var(--text-primary)]'
+                    : 'text-slate-700 hover:bg-[var(--bg-surface-elevated)] hover:text-slate-950 dark:text-slate-200 dark:hover:text-white'
                 }`}
               >
                 {isActive && (
@@ -122,6 +167,7 @@ export function Navbar({
                   aria-checked={isSelected}
                   aria-label={`Tema ${option.label}`}
                   title={`Tema: ${option.label}`}
+                  data-cuelume-toggle=""
                   onClick={(event) => handleThemeSelect(option.value, event)}
                   className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md transition-[background-color,color,box-shadow,transform] duration-[160ms] ease-[var(--ease-out)] active:scale-[0.94] motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] ${
                     isSelected
@@ -137,7 +183,24 @@ export function Navbar({
 
           <button
             type="button"
+            onClick={handleToggleSound}
+            data-cuelume-toggle=""
+            aria-pressed={soundEnabled}
+            aria-label={soundEnabled ? 'Silenciar sonidos de interfaz' : 'Activar sonidos de interfaz'}
+            title={soundEnabled ? 'Sonido activado' : 'Sonido silenciado'}
+            className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] text-[var(--text-secondary)] transition-[background-color,border-color,color,transform] duration-[160ms] ease-[var(--ease-out)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)] active:scale-[0.94] motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-canvas)]"
+          >
+            {soundEnabled ? (
+              <Volume2 className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+            ) : (
+              <VolumeX className="h-3.5 w-3.5 text-[var(--text-muted)]" aria-hidden="true" />
+            )}
+          </button>
+
+          <button
+            type="button"
             onClick={onOpenCommandPalette}
+            data-cuelume-open=""
             className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition-[background-color,border-color,color,transform] duration-[160ms] ease-[var(--ease-out)] hover:border-[var(--accent-soft-border)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] active:scale-[0.97] motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-canvas)]"
             title="Abrir paleta de comandos (Ctrl+K)"
           >
@@ -173,6 +236,7 @@ export function Navbar({
                 <li key={link.href}>
                   <a
                     href={link.href}
+                    data-cuelume-navigate=""
                     aria-current={isActive ? 'location' : undefined}
                     onClick={() => setMobileMenuOpen(false)}
                     className={`block rounded-lg px-3 py-2 text-sm font-medium transition-[background-color,color,transform] duration-[160ms] ease-[var(--ease-out)] active:scale-[0.99] motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] ${

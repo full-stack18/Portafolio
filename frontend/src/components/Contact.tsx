@@ -1,3 +1,4 @@
+import { play } from 'cuelume'
 import {
   ArrowUpRight,
   AtSign,
@@ -6,18 +7,31 @@ import {
   Loader2,
   Send,
 } from 'lucide-react'
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import {
+  AnimatePresence,
+  motion,
+  useReducedMotion,
+  useScroll,
+  useSpring,
+  useTransform,
+} from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { useCopyEmail } from '../hooks/useCopyEmail'
-import type { ContactFormData, DeveloperProfile } from '../types/portfolio'
-import { SocialIcon, socialBrandHoverClasses } from './SocialIcon'
+import type {
+  ContactFormData,
+  DeveloperProfile,
+  SocialPlatform,
+} from '../types/portfolio'
+import { SocialIcon } from './SocialIcon'
 
 interface ContactProps {
   profile: DeveloperProfile
   onEmailCopied?: () => void
 }
 
-type SubmitStatus = 'idle' | 'submitting' | 'success' | 'error'
+type SubmitStatus = 'idle' | 'sending' | 'sent' | 'error'
+type ValidatedField = 'name' | 'email' | 'message'
+type FieldErrors = Partial<Record<ValidatedField, string>>
 
 const initialFormState: ContactFormData = {
   name: '',
@@ -26,16 +40,87 @@ const initialFormState: ContactFormData = {
   message: '',
 }
 
-const inputClassName =
-  'mt-1.5 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-[border-color,box-shadow] duration-[160ms] ease-[var(--ease-out)] focus:border-[var(--accent-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)]'
+const baseInputClassName =
+  'mt-1.5 w-full rounded-xl border bg-[var(--bg-canvas)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-[border-color,box-shadow] duration-[160ms] ease-[var(--ease-out)] focus:outline-none focus:ring-2'
+
+function getInputClassName(hasError?: boolean, extraClassName = '') {
+  const stateClasses = hasError
+    ? 'border-rose-500/60 focus:border-rose-500 focus:ring-rose-500/20 dark:border-rose-400/55 dark:focus:border-rose-400 dark:focus:ring-rose-400/20'
+    : 'border-[var(--border-strong)] focus:border-[var(--accent-primary)] focus:ring-[var(--accent-ring)]'
+
+  return `${baseInputClassName} ${stateClasses} ${extraClassName}`.trim()
+}
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+function validateContactForm(data: ContactFormData): FieldErrors {
+  const errors: FieldErrors = {}
+  const trimmedName = data.name.trim()
+  const trimmedEmail = data.email.trim()
+  const trimmedMessage = data.message.trim()
+
+  if (!trimmedName) {
+    errors.name = 'Por favor ingresa tu nombre.'
+  } else if (trimmedName.length < 2) {
+    errors.name = 'El nombre debe tener al menos 2 caracteres.'
+  }
+
+  if (!trimmedEmail) {
+    errors.email = 'Por favor ingresa tu correo electrónico.'
+  } else if (!EMAIL_REGEX.test(trimmedEmail)) {
+    errors.email = 'Ingresa un correo electrónico válido.'
+  }
+
+  if (!trimmedMessage) {
+    errors.message = 'Por favor escribe un mensaje.'
+  } else if (trimmedMessage.length < 10) {
+    errors.message = 'El mensaje debe tener al menos 10 caracteres.'
+  }
+
+  return errors
+}
+
+const CARD_SCROLL_SPRING = { stiffness: 160, damping: 26, mass: 0.5 }
+
+const socialBrandWipeFillClasses: Record<SocialPlatform, string> = {
+  github: 'bg-[#24292F] dark:bg-[#333333]',
+  linkedin: 'bg-[#0A66C2]',
+  x: 'bg-black',
+  email: 'bg-[#EA4335]',
+}
+
+const socialBrandBorderHoverClasses: Record<SocialPlatform, string> = {
+  github:
+    'hover:border-[#24292F] focus-visible:border-[#24292F] dark:hover:border-[#333333] dark:focus-visible:border-[#333333]',
+  linkedin: 'hover:border-[#0A66C2] focus-visible:border-[#0A66C2]',
+  x: 'hover:border-black focus-visible:border-black dark:hover:border-white/25 dark:focus-visible:border-white/25',
+  email: 'hover:border-[#EA4335] focus-visible:border-[#EA4335]',
+}
 
 export function Contact({ profile, onEmailCopied }: ContactProps) {
   const [formData, setFormData] = useState<ContactFormData>(initialFormState)
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [status, setStatus] = useState<SubmitStatus>('idle')
   const [feedback, setFeedback] = useState('')
   const resetTimeoutRef = useRef<number | null>(null)
+  const contactCardRef = useRef<HTMLDivElement>(null)
   const shouldReduceMotion = useReducedMotion()
   const { copied: emailCopied, copyEmail } = useCopyEmail(onEmailCopied)
+
+  const { scrollYProgress } = useScroll({
+    target: contactCardRef,
+    offset: ['start 95%', 'start 48%'],
+  })
+
+  const cardScale = useSpring(
+    useTransform(scrollYProgress, [0, 1], [0.95, 1]),
+    CARD_SCROLL_SPRING,
+  )
+  const cardY = useSpring(
+    useTransform(scrollYProgress, [0, 1], [36, 0]),
+    CARD_SCROLL_SPRING,
+  )
+  const cardOpacity = useTransform(scrollYProgress, [0, 1], [0.25, 1])
 
   useEffect(() => {
     return () => {
@@ -50,6 +135,16 @@ export function Contact({ profile, onEmailCopied }: ContactProps) {
     value: string,
   ) => {
     setFormData((prev) => ({ ...prev, [field]: value }))
+
+    if (field === 'name' || field === 'email' || field === 'message') {
+      setFieldErrors((prev) => {
+        if (!prev[field]) return prev
+        const next = { ...prev }
+        delete next[field]
+        return next
+      })
+    }
+
     if (status !== 'idle') {
       if (resetTimeoutRef.current !== null) {
         window.clearTimeout(resetTimeoutRef.current)
@@ -63,19 +158,14 @@ export function Contact({ profile, onEmailCopied }: ContactProps) {
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
 
-    const trimmedName = formData.name.trim()
-    const trimmedEmail = formData.email.trim()
-    const trimmedMessage = formData.message.trim()
+    if (status === 'sending') return
 
-    if (!trimmedName || !trimmedEmail || !trimmedMessage) {
-      setStatus('error')
-      setFeedback('Por favor completa tu nombre, email y mensaje.')
-      return
-    }
-
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      setStatus('error')
-      setFeedback('Ingresa un correo electrónico válido.')
+    const errors = validateContactForm(formData)
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors)
+      setStatus('idle')
+      setFeedback('')
+      play('error')
       return
     }
 
@@ -84,18 +174,29 @@ export function Contact({ profile, onEmailCopied }: ContactProps) {
       resetTimeoutRef.current = null
     }
 
-    setStatus('submitting')
-    // Simulación local: en la Etapa 3 conectaremos este envío a POST /api/contact en Node.js.
-    await new Promise((resolve) => setTimeout(resolve, 600))
+    setFieldErrors({})
+    setFeedback('')
+    setStatus('sending')
 
-    setStatus('success')
-    setFeedback('¡Gracias por tu mensaje! Te responderé lo antes posible.')
-    setFormData(initialFormState)
+    try {
+      // Simulación local: en la Etapa 3 conectaremos este envío a POST /api/contact en Node.js.
+      await new Promise((resolve) => setTimeout(resolve, 600))
 
-    resetTimeoutRef.current = window.setTimeout(() => {
-      setStatus('idle')
-      resetTimeoutRef.current = null
-    }, 2200)
+      setStatus('sent')
+      setFeedback('¡Gracias por tu mensaje! Te responderé lo antes posible.')
+      setFormData(initialFormState)
+      play('success')
+
+      resetTimeoutRef.current = window.setTimeout(() => {
+        setStatus('idle')
+        setFeedback('')
+        resetTimeoutRef.current = null
+      }, 3000)
+    } catch {
+      setStatus('error')
+      setFeedback('No se pudo enviar el mensaje. Inténtalo nuevamente.')
+      play('error')
+    }
   }
 
   const iconSwapTransition = shouldReduceMotion
@@ -103,7 +204,7 @@ export function Contact({ profile, onEmailCopied }: ContactProps) {
     : { duration: 0.16, ease: [0.23, 1, 0.32, 1] as const }
 
   return (
-    <section id="contacto" className="py-16 sm:py-20">
+    <section id="contacto" className="relative overflow-x-clip py-16 sm:py-20">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-[var(--accent-soft-text)]">
           <AtSign className="h-4 w-4 text-[var(--accent-primary)]" />
@@ -127,8 +228,9 @@ export function Contact({ profile, onEmailCopied }: ContactProps) {
                 const showCopied = isEmail && emailCopied
 
                 return (
-                  <a
+                  <motion.a
                     key={social.platform}
+                    whileTap={shouldReduceMotion ? undefined : { scale: 0.98 }}
                     href={social.url}
                     target={isEmail ? undefined : '_blank'}
                     rel={isEmail ? undefined : 'noreferrer'}
@@ -145,14 +247,20 @@ export function Contact({ profile, onEmailCopied }: ContactProps) {
                           }
                         : undefined
                     }
-                    className={`group flex items-center justify-between rounded-xl border px-4 py-3 text-sm shadow-xs transition-[background-color,border-color,color,transform] duration-[160ms] ease-[var(--ease-out)] active:scale-[0.98] motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-canvas)] ${
+                    className={`group relative flex items-center justify-between overflow-hidden rounded-xl border px-4 py-3 text-sm shadow-xs transition-[border-color,color] duration-[160ms] ease-[var(--ease-out)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-canvas)] ${
                       showCopied
                         ? 'border-emerald-500/45 bg-emerald-500/10 dark:border-emerald-400/45 dark:bg-emerald-400/10'
-                        : `border-[var(--border-subtle)] bg-[var(--bg-surface)] ${socialBrandHoverClasses[social.platform]}`
+                        : `border-[var(--border-subtle)] bg-[var(--bg-surface)] ${socialBrandBorderHoverClasses[social.platform]}`
                     }`}
                   >
+                    {!showCopied && (
+                      <span
+                        aria-hidden="true"
+                        className={`pointer-events-none absolute inset-0 origin-left scale-x-0 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] [@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-x-100 group-focus-visible:scale-x-100 motion-reduce:transition-none ${socialBrandWipeFillClasses[social.platform]}`}
+                      />
+                    )}
                     <span
-                      className={`flex items-center gap-3 font-medium text-[var(--text-primary)] transition-colors duration-[160ms] ease-[var(--ease-out)] ${
+                      className={`relative z-10 flex items-center gap-3 font-medium text-[var(--text-primary)] transition-colors duration-[160ms] ease-[var(--ease-out)] ${
                         showCopied
                           ? ''
                           : 'group-hover:text-white group-focus-visible:text-white'
@@ -216,7 +324,7 @@ export function Contact({ profile, onEmailCopied }: ContactProps) {
                     </span>
 
                     <span
-                      className={`flex items-center gap-2 font-mono text-xs text-[var(--text-secondary)] transition-colors duration-[160ms] ease-[var(--ease-out)] ${
+                      className={`relative z-10 flex items-center gap-2 font-mono text-xs text-[var(--text-secondary)] transition-colors duration-[160ms] ease-[var(--ease-out)] ${
                         showCopied
                           ? ''
                           : 'group-hover:text-white group-focus-visible:text-white'
@@ -235,17 +343,31 @@ export function Contact({ profile, onEmailCopied }: ContactProps) {
                         />
                       )}
                     </span>
-                  </a>
+                  </motion.a>
                 )
               })}
             </div>
           </div>
 
-          <form
-            onSubmit={handleSubmit}
-            noValidate
-            className="space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-xs lg:col-span-7"
-          >
+          <div ref={contactCardRef} className="relative lg:col-span-7">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -inset-6 -z-10 rounded-3xl bg-[radial-gradient(ellipse_at_center,rgba(56,189,248,0.12),transparent_70%)] dark:bg-[radial-gradient(ellipse_at_center,rgba(56,189,248,0.15),transparent_70%)]"
+            />
+            <motion.form
+              onSubmit={handleSubmit}
+              noValidate
+              style={
+                shouldReduceMotion
+                  ? undefined
+                  : {
+                      scale: cardScale,
+                      y: cardY,
+                      opacity: cardOpacity,
+                    }
+              }
+              className="space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-xs"
+            >
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label
@@ -262,8 +384,39 @@ export function Contact({ profile, onEmailCopied }: ContactProps) {
                     handleFieldChange('name', event.target.value)
                   }
                   placeholder="Tu nombre"
-                  className={inputClassName}
+                  aria-invalid={Boolean(fieldErrors.name)}
+                  aria-describedby={
+                    fieldErrors.name ? 'contact-name-error' : undefined
+                  }
+                  className={getInputClassName(Boolean(fieldErrors.name))}
                 />
+                <AnimatePresence initial={false}>
+                  {fieldErrors.name && (
+                    <motion.p
+                      id="contact-name-error"
+                      role="alert"
+                      initial={
+                        shouldReduceMotion
+                          ? { opacity: 0 }
+                          : { opacity: 0, y: -4 }
+                      }
+                      animate={
+                        shouldReduceMotion
+                          ? { opacity: 1 }
+                          : { opacity: 1, y: 0 }
+                      }
+                      exit={
+                        shouldReduceMotion
+                          ? { opacity: 0 }
+                          : { opacity: 0, y: -4 }
+                      }
+                      transition={iconSwapTransition}
+                      className="mt-1.5 text-xs text-rose-600 dark:text-rose-400"
+                    >
+                      {fieldErrors.name}
+                    </motion.p>
+                  )}
+                </AnimatePresence>
               </div>
 
               <div>
@@ -281,8 +434,39 @@ export function Contact({ profile, onEmailCopied }: ContactProps) {
                     handleFieldChange('email', event.target.value)
                   }
                   placeholder="tu@correo.com"
-                  className={inputClassName}
+                  aria-invalid={Boolean(fieldErrors.email)}
+                  aria-describedby={
+                    fieldErrors.email ? 'contact-email-error' : undefined
+                  }
+                  className={getInputClassName(Boolean(fieldErrors.email))}
                 />
+                <AnimatePresence initial={false}>
+                  {fieldErrors.email && (
+                    <motion.p
+                      id="contact-email-error"
+                      role="alert"
+                      initial={
+                        shouldReduceMotion
+                          ? { opacity: 0 }
+                          : { opacity: 0, y: -4 }
+                      }
+                      animate={
+                        shouldReduceMotion
+                          ? { opacity: 1 }
+                          : { opacity: 1, y: 0 }
+                      }
+                      exit={
+                        shouldReduceMotion
+                          ? { opacity: 0 }
+                          : { opacity: 0, y: -4 }
+                      }
+                      transition={iconSwapTransition}
+                      className="mt-1.5 text-xs text-rose-600 dark:text-rose-400"
+                    >
+                      {fieldErrors.email}
+                    </motion.p>
+                  )}
+                </AnimatePresence>
               </div>
             </div>
 
@@ -301,7 +485,7 @@ export function Contact({ profile, onEmailCopied }: ContactProps) {
                   handleFieldChange('subject', event.target.value)
                 }
                 placeholder="Propuesta, consulta o proyecto"
-                className={inputClassName}
+                className={getInputClassName(false)}
               />
             </div>
 
@@ -320,8 +504,42 @@ export function Contact({ profile, onEmailCopied }: ContactProps) {
                   handleFieldChange('message', event.target.value)
                 }
                 placeholder="Cuéntame sobre tu idea o equipo..."
-                className={`${inputClassName} resize-none`}
+                aria-invalid={Boolean(fieldErrors.message)}
+                aria-describedby={
+                  fieldErrors.message ? 'contact-message-error' : undefined
+                }
+                className={getInputClassName(
+                  Boolean(fieldErrors.message),
+                  'resize-none',
+                )}
               />
+              <AnimatePresence initial={false}>
+                {fieldErrors.message && (
+                  <motion.p
+                    id="contact-message-error"
+                    role="alert"
+                    initial={
+                      shouldReduceMotion
+                        ? { opacity: 0 }
+                        : { opacity: 0, y: -4 }
+                    }
+                    animate={
+                      shouldReduceMotion
+                        ? { opacity: 1 }
+                        : { opacity: 1, y: 0 }
+                    }
+                    exit={
+                      shouldReduceMotion
+                        ? { opacity: 0 }
+                        : { opacity: 0, y: -4 }
+                    }
+                    transition={iconSwapTransition}
+                    className="mt-1.5 text-xs text-rose-600 dark:text-rose-400"
+                  >
+                    {fieldErrors.message}
+                  </motion.p>
+                )}
+              </AnimatePresence>
             </div>
 
             <AnimatePresence initial={false}>
@@ -358,17 +576,18 @@ export function Contact({ profile, onEmailCopied }: ContactProps) {
 
             <button
               type="submit"
-              disabled={status === 'submitting' || status === 'success'}
-              className={`inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold shadow-sm transition-[background-color,box-shadow,transform,color] duration-[160ms] ease-[var(--ease-out)] active:scale-[0.98] motion-reduce:transform-none disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-surface)] ${
-                status === 'success'
-                  ? 'bg-emerald-600 text-white dark:bg-emerald-500 dark:text-slate-950'
-                  : 'bg-[var(--accent-primary)] text-[var(--accent-contrast)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-65'
+              disabled={status === 'sending' || status === 'sent'}
+              aria-busy={status === 'sending'}
+              className={`inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border px-5 py-2.5 text-sm font-semibold transition-[background-color,border-color,box-shadow,transform,color] duration-[160ms] ease-[var(--ease-out)] enabled:active:scale-[0.98] motion-reduce:transform-none disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-surface)] ${
+                status === 'sent'
+                  ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-700 shadow-none dark:border-emerald-400/40 dark:bg-emerald-400/15 dark:text-emerald-300'
+                  : 'border-transparent bg-[var(--accent-primary)] text-[var(--accent-contrast)] shadow-sm hover:bg-[var(--accent-primary-hover)] disabled:opacity-65'
               }`}
             >
               <AnimatePresence mode="wait" initial={false}>
-                {status === 'submitting' ? (
+                {status === 'sending' ? (
                   <motion.span
-                    key="submitting"
+                    key="sending"
                     initial={
                       shouldReduceMotion
                         ? { opacity: 0 }
@@ -393,9 +612,9 @@ export function Contact({ profile, onEmailCopied }: ContactProps) {
                     />
                     <span>Enviando...</span>
                   </motion.span>
-                ) : status === 'success' ? (
+                ) : status === 'sent' ? (
                   <motion.span
-                    key="success"
+                    key="sent"
                     initial={
                       shouldReduceMotion
                         ? { opacity: 0 }
@@ -415,7 +634,7 @@ export function Contact({ profile, onEmailCopied }: ContactProps) {
                     className="inline-flex items-center gap-2"
                   >
                     <Check className="h-4 w-4" aria-hidden="true" />
-                    <span>Mensaje enviado</span>
+                    <span>¡Mensaje enviado!</span>
                   </motion.span>
                 ) : (
                   <motion.span
@@ -444,7 +663,8 @@ export function Contact({ profile, onEmailCopied }: ContactProps) {
                 )}
               </AnimatePresence>
             </button>
-          </form>
+            </motion.form>
+          </div>
         </div>
       </div>
     </section>

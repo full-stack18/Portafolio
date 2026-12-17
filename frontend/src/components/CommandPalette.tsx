@@ -1,3 +1,4 @@
+import { play } from 'cuelume'
 import {
   ArrowRight,
   Check,
@@ -35,6 +36,7 @@ interface QuickAction {
   id: string
   label: string
   hint: string
+  group: 'navigation' | 'theme'
   run: () => void
 }
 
@@ -44,15 +46,62 @@ interface TerminalEntry {
   text: string
 }
 
+const TERMINAL_PROMPT = 'juan@portfolio:~$'
+
+const SECTION_ALIASES: Record<string, { hash: string; label: string }> = {
+  inicio: { hash: '#inicio', label: 'Inicio' },
+  hero: { hash: '#inicio', label: 'Inicio' },
+  top: { hash: '#inicio', label: 'Inicio' },
+  'sobre-mi': { hash: '#sobre-mi', label: 'Sobre mí' },
+  sobremi: { hash: '#sobre-mi', label: 'Sobre mí' },
+  about: { hash: '#sobre-mi', label: 'Sobre mí' },
+  perfil: { hash: '#sobre-mi', label: 'Sobre mí' },
+  habilidades: { hash: '#habilidades', label: 'Habilidades' },
+  skills: { hash: '#habilidades', label: 'Habilidades' },
+  herramientas: { hash: '#herramientas', label: 'Herramientas' },
+  tools: { hash: '#herramientas', label: 'Herramientas' },
+  proyectos: { hash: '#proyectos', label: 'Proyectos' },
+  projects: { hash: '#proyectos', label: 'Proyectos' },
+  contacto: { hash: '#contacto', label: 'Contacto' },
+  contact: { hash: '#contacto', label: 'Contacto' },
+}
+
+const CANONICAL_SECTIONS = [
+  'inicio',
+  'sobre-mi',
+  'habilidades',
+  'herramientas',
+  'proyectos',
+  'contacto',
+]
+
 const COMMAND_NAMES = [
   'help',
-  'about',
+  'whoami',
   'stack',
   'projects',
+  'social',
   'contact',
   'theme dark',
   'theme light',
-  'theme system',
+  'theme toggle',
+  'goto inicio',
+  'goto sobre-mi',
+  'goto habilidades',
+  'goto herramientas',
+  'goto proyectos',
+  'goto contacto',
+  'clear',
+  'exit',
+]
+
+const SUGGESTED_CHIPS = [
+  'help',
+  'whoami',
+  'stack',
+  'social',
+  'contact',
+  'projects',
   'clear',
 ]
 
@@ -67,7 +116,7 @@ const INITIAL_TERMINAL_ENTRIES: TerminalEntry[] = [
   {
     id: 'welcome',
     kind: 'system',
-    text: 'Consola interactiva lista. Escribe "help" para ver los comandos disponibles.',
+    text: 'Terminal lista. Escribe "help" o prueba un comando sugerido abajo.',
   },
 ]
 
@@ -84,11 +133,11 @@ export function CommandPalette({
 }: CommandPaletteProps) {
   const shouldReduceMotion = useReducedMotion()
 
-  // Estado de Paleta rápida
+  // Estado de Comandos (paleta rápida)
   const [paletteQuery, setPaletteQuery] = useState('')
   const [copiedEmail, setCopiedEmail] = useState(false)
 
-  // Estado de Consola interactiva
+  // Estado de Terminal interactiva
   const [terminalInput, setTerminalInput] = useState('')
   const [entries, setEntries] = useState<TerminalEntry[]>(
     INITIAL_TERMINAL_ENTRIES,
@@ -111,7 +160,7 @@ export function CommandPalette({
     return `${prefix}-${entryCounterRef.current}`
   }
 
-  // Enfoque automático al abrir o cambiar de modo + cierre con Escape
+  // Enfoque automático al abrir o cambiar de modo + cierre limpio con Escape
   useEffect(() => {
     if (!isOpen) return
 
@@ -125,6 +174,8 @@ export function CommandPalette({
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        event.preventDefault()
+        play('close')
         onClose()
       }
     }
@@ -136,7 +187,7 @@ export function CommandPalette({
     }
   }, [isOpen, mode, onClose])
 
-  // Efecto de escritura tipográfica rápida para la última respuesta
+  // Efecto typewriter rápido para la última respuesta en Terminal
   useEffect(() => {
     if (!streamingEntryId || shouldReduceMotion) return
     const targetEntry = entries.find((entry) => entry.id === streamingEntryId)
@@ -160,7 +211,7 @@ export function CommandPalette({
     return () => window.clearInterval(timer)
   }, [streamingEntryId, entries, shouldReduceMotion])
 
-  // Auto-scroll suave al final de la consola cuando hay nuevas líneas o streaming
+  // Auto-scroll al final de la terminal cuando hay nuevas líneas o streaming
   useEffect(() => {
     if (!isOpen || mode !== 'terminal') return
     terminalEndRef.current?.scrollIntoView({ block: 'end' })
@@ -169,49 +220,83 @@ export function CommandPalette({
   const jumpToSection = (hash: string) => {
     onClose()
     const target = document.querySelector(hash)
-    target?.scrollIntoView({ behavior: 'smooth' })
+    target?.scrollIntoView({
+      behavior: shouldReduceMotion ? 'auto' : 'smooth',
+    })
   }
 
-  const handleCopyEmail = async () => {
+  const copyEmailToClipboard = async (): Promise<boolean> => {
     try {
       await navigator.clipboard.writeText(profile.email)
       setCopiedEmail(true)
+      play('success')
       window.setTimeout(() => setCopiedEmail(false), 2000)
+      return true
     } catch {
-      // Fallback silencioso si el portapapeles no está disponible
+      return false
     }
   }
+
+  const resolveIsDarkActive = () => {
+    if (theme === 'dark') return true
+    if (theme === 'light') return false
+    if (typeof document !== 'undefined') {
+      return document.documentElement.classList.contains('dark')
+    }
+    return false
+  }
+
+  const isDarkActive = resolveIsDarkActive()
 
   const quickActions: QuickAction[] = [
     {
       id: 'sobre-mi',
       label: 'Ir a Sobre mí',
       hint: '#sobre-mi',
+      group: 'navigation',
       run: () => jumpToSection('#sobre-mi'),
     },
     {
       id: 'habilidades',
       label: 'Ir a Habilidades',
       hint: '#habilidades',
+      group: 'navigation',
       run: () => jumpToSection('#habilidades'),
     },
     {
       id: 'herramientas',
       label: 'Ir a Herramientas',
       hint: '#herramientas',
+      group: 'navigation',
       run: () => jumpToSection('#herramientas'),
     },
     {
       id: 'proyectos',
       label: 'Ir a Proyectos',
       hint: '#proyectos',
+      group: 'navigation',
       run: () => jumpToSection('#proyectos'),
     },
     {
       id: 'contacto',
       label: 'Ir a Contacto',
       hint: '#contacto',
+      group: 'navigation',
       run: () => jumpToSection('#contacto'),
+    },
+    {
+      id: 'toggle-theme',
+      label: isDarkActive ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro',
+      hint: isDarkActive ? 'light' : 'dark',
+      group: 'theme',
+      run: () => onChangeTheme(isDarkActive ? 'light' : 'dark'),
+    },
+    {
+      id: 'system-theme',
+      label: 'Usar tema del sistema',
+      hint: 'system',
+      group: 'theme',
+      run: () => onChangeTheme('system'),
     },
   ]
 
@@ -234,9 +319,7 @@ export function CommandPalette({
     return (Object.keys(grouped) as ToolItem['category'][])
       .filter((category) => grouped[category].length > 0)
       .map((category) => {
-        const list = grouped[category]
-          .map((tool) => `${tool.name} (${tool.level})`)
-          .join(' · ')
+        const list = grouped[category].map((tool) => tool.name).join(' · ')
         return `${CATEGORY_LABELS[category]}:\n  ${list}`
       })
       .join('\n\n')
@@ -251,23 +334,46 @@ export function CommandPalette({
       .join('\n\n')
   }
 
-  const formatContactOutput = () => {
-    const socialsText = profile.socials
-      .filter((social) => social.platform !== 'email')
-      .map((social) => `  ${social.label.padEnd(10, ' ')} ${social.handle} (${social.url})`)
-      .join('\n')
-
+  const formatSocialOutput = () => {
+    const socials = profile.socials.filter(
+      (social) => social.platform !== 'email',
+    )
     return [
-      `Email: ${profile.email}`,
-      `Ubicación: ${profile.location}`,
-      `Estado: ${profile.availability}`,
-      '',
-      'Redes:',
-      socialsText,
+      'Redes y perfiles:',
+      ...socials.map(
+        (social) =>
+          `  ${social.label.padEnd(10, ' ')} ${social.handle} -> ${social.url}`,
+      ),
     ].join('\n')
   }
 
-  const executeCommand = (rawInput: string) => {
+  const appendOutputEntry = (
+    commandText: string,
+    kind: TerminalEntry['kind'],
+    outputText: string,
+  ) => {
+    const commandEntry: TerminalEntry = {
+      id: nextId('cmd'),
+      kind: 'command',
+      text: commandText,
+    }
+    const responseEntry: TerminalEntry = {
+      id: nextId('out'),
+      kind,
+      text: outputText,
+    }
+
+    setEntries((prev) => [...prev, commandEntry, responseEntry])
+    if (shouldReduceMotion) {
+      setStreamingEntryId(null)
+      setStreamedChars(outputText.length)
+    } else {
+      setStreamedChars(0)
+      setStreamingEntryId(responseEntry.id)
+    }
+  }
+
+  const executeCommand = async (rawInput: string) => {
     const trimmed = rawInput.trim()
     if (!trimmed) return
 
@@ -289,10 +395,10 @@ export function CommandPalette({
       return
     }
 
-    const commandEntry: TerminalEntry = {
-      id: nextId('cmd'),
-      kind: 'command',
-      text: trimmed,
+    if (baseCmd === 'exit') {
+      play('close')
+      onClose()
+      return
     }
 
     let kind: TerminalEntry['kind'] = 'output'
@@ -302,19 +408,22 @@ export function CommandPalette({
       case 'help':
         outputText = [
           'Comandos disponibles:',
-          '  help              Muestra esta lista de comandos',
-          '  about             Perfil, rol y enfoque profesional',
-          '  stack             Tecnologías y herramientas por área',
-          '  projects          Resumen de proyectos destacados',
-          '  contact           Email directo y enlaces de contacto',
-          '  theme dark|light  Cambia el tema visual (o theme system)',
-          '  clear             Limpia el historial de la consola',
+          '  help                    Lista de comandos',
+          '  whoami                  Perfil, rol y enfoque profesional',
+          '  stack                   Tecnologías agrupadas por área',
+          '  projects                Resumen de proyectos destacados',
+          '  social                  Enlaces a GitHub, LinkedIn y X',
+          '  contact                 Copia el email y muestra datos de contacto',
+          '  theme dark|light|toggle Cambia el tema visual',
+          '  goto <seccion>          Navega a una sección del portafolio',
+          '  clear                   Limpia la consola',
+          '  exit                    Cierra el modal',
           '',
-          'Atajos: ↑ / ↓ para historial · Tab para autocompletar · Esc para cerrar',
+          'Atajos: ↑ / ↓ historial · Tab autocompletar · Esc cerrar',
         ].join('\n')
         break
 
-      case 'about':
+      case 'whoami':
         outputText = [
           `${profile.name} — ${profile.role}`,
           `${profile.location} · ${profile.availability}`,
@@ -331,12 +440,28 @@ export function CommandPalette({
         outputText = formatProjectsOutput()
         break
 
-      case 'contact':
-        outputText = formatContactOutput()
+      case 'social':
+        outputText = formatSocialOutput()
         break
 
-      case 'theme':
-        if (arg === 'dark' || arg === 'light' || arg === 'system') {
+      case 'contact': {
+        const copied = await copyEmailToClipboard()
+        outputText = [
+          copied
+            ? `✓ Email copiado al portapapeles: ${profile.email}`
+            : `Email: ${profile.email}`,
+          `Ubicación: ${profile.location}`,
+          `Estado: ${profile.availability}`,
+        ].join('\n')
+        break
+      }
+
+      case 'theme': {
+        if (arg === 'toggle') {
+          const nextTheme: ThemeMode = isDarkActive ? 'light' : 'dark'
+          onChangeTheme(nextTheme)
+          outputText = `Tema alternado a ${nextTheme === 'dark' ? 'oscuro (dark)' : 'claro (light)'}.`
+        } else if (arg === 'dark' || arg === 'light' || arg === 'system') {
           onChangeTheme(arg)
           const labels: Record<ThemeMode, string> = {
             dark: 'oscuro (dark)',
@@ -347,10 +472,30 @@ export function CommandPalette({
         } else {
           kind = arg ? 'error' : 'output'
           outputText = arg
-            ? `Argumento inválido "${arg}". Usa: theme dark | theme light | theme system`
-            : `Tema actual: ${theme}. Uso: theme dark | theme light | theme system`
+            ? `Argumento inválido "${arg}". Usa: theme dark | light | toggle`
+            : `Tema actual: ${theme}. Uso: theme dark | light | toggle`
         }
         break
+      }
+
+      case 'goto': {
+        const cleanArg = arg.replace(/^#/, '')
+        const match = SECTION_ALIASES[cleanArg]
+        if (match) {
+          appendOutputEntry(
+            trimmed,
+            'output',
+            `Navegando a ${match.label} (${match.hash})...`,
+          )
+          jumpToSection(match.hash)
+          return
+        }
+        kind = 'error'
+        outputText = arg
+          ? `Sección no encontrada: "${arg}". Disponibles: ${CANONICAL_SECTIONS.join(', ')}`
+          : `Uso: goto <seccion>. Disponibles: ${CANONICAL_SECTIONS.join(', ')}`
+        break
+      }
 
       default:
         kind = 'error'
@@ -358,25 +503,12 @@ export function CommandPalette({
         break
     }
 
-    const responseEntry: TerminalEntry = {
-      id: nextId('out'),
-      kind,
-      text: outputText,
-    }
-
-    setEntries((prev) => [...prev, commandEntry, responseEntry])
-    if (shouldReduceMotion) {
-      setStreamingEntryId(null)
-      setStreamedChars(outputText.length)
-    } else {
-      setStreamedChars(0)
-      setStreamingEntryId(responseEntry.id)
-    }
+    appendOutputEntry(trimmed, kind, outputText)
   }
 
   const handleTerminalSubmit = (event: React.FormEvent) => {
     event.preventDefault()
-    executeCommand(terminalInput)
+    void executeCommand(terminalInput)
   }
 
   const handleTerminalKeyDown = (
@@ -418,22 +550,17 @@ export function CommandPalette({
       if (matches.length === 1) {
         event.preventDefault()
         setTerminalInput(matches[0])
-      } else if (matches.length > 1 && 'theme'.startsWith(current)) {
-        event.preventDefault()
-        setTerminalInput('theme ')
+      } else if (matches.length > 1) {
+        if ('theme'.startsWith(current) && current !== 'theme') {
+          event.preventDefault()
+          setTerminalInput('theme ')
+        } else if ('goto'.startsWith(current) && current !== 'goto') {
+          event.preventDefault()
+          setTerminalInput('goto ')
+        }
       }
     }
   }
-
-  const quickChips = [
-    'help',
-    'about',
-    'stack',
-    'projects',
-    'contact',
-    theme === 'dark' ? 'theme light' : 'theme dark',
-    'clear',
-  ]
 
   return (
     <AnimatePresence>
@@ -451,8 +578,11 @@ export function CommandPalette({
           className="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/60 px-4 pt-14 backdrop-blur-sm dark:bg-slate-950/80 sm:pt-20"
           role="dialog"
           aria-modal="true"
-          aria-label="Paleta de comandos y consola interactiva"
-          onClick={onClose}
+          aria-label="Paleta de comandos y terminal interactiva"
+          onClick={() => {
+            play('close')
+            onClose()
+          }}
         >
           <motion.div
             key="command-palette-panel"
@@ -479,7 +609,7 @@ export function CommandPalette({
             transition={
               shouldReduceMotion
                 ? { duration: 0.12 }
-                : { type: 'spring', duration: 0.38, bounce: 0.14 }
+                : { type: 'spring', duration: 0.36, bounce: 0.12 }
             }
             style={{ transformOrigin: 'center' }}
             className="w-full max-w-2xl overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-2xl"
@@ -488,14 +618,18 @@ export function CommandPalette({
             {/* Cabecera con selector de modo */}
             <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-4 py-2.5">
               <div className="flex items-center gap-2 text-xs font-medium text-[var(--text-secondary)]">
-                <Terminal className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+                {mode === 'terminal' ? (
+                  <Terminal className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+                ) : (
+                  <Search className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+                )}
                 <span className="font-mono">
-                  {mode === 'terminal' ? 'juan@portfolio:~' : 'Navegación'}
+                  {mode === 'terminal' ? TERMINAL_PROMPT : 'Ctrl+K · Comandos'}
                 </span>
               </div>
 
               <div className="flex items-center gap-2">
-                {/* Switcher Paleta / Consola */}
+                {/* Switcher Comandos / Terminal con layoutId */}
                 <div
                   role="tablist"
                   aria-label="Modo de herramienta"
@@ -503,8 +637,8 @@ export function CommandPalette({
                 >
                   {(
                     [
-                      { id: 'palette', label: 'Paleta', icon: Search },
-                      { id: 'terminal', label: 'Consola', icon: Terminal },
+                      { id: 'palette', label: 'Comandos', icon: Search },
+                      { id: 'terminal', label: 'Terminal', icon: Terminal },
                     ] as const
                   ).map((tab) => {
                     const Icon = tab.icon
@@ -531,10 +665,10 @@ export function CommandPalette({
                             }
                             transition={{
                               type: 'spring',
-                              duration: 0.3,
-                              bounce: 0.12,
+                              duration: 0.28,
+                              bounce: 0.1,
                             }}
-                            className="absolute inset-0 rounded-md bg-[var(--bg-surface-elevated)] shadow-xs"
+                            className="absolute inset-0 rounded-md border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] shadow-xs"
                           />
                         )}
                         <Icon className="relative z-10 h-3 w-3 text-[var(--accent-primary)]" />
@@ -547,6 +681,7 @@ export function CommandPalette({
                 <button
                   type="button"
                   onClick={onClose}
+                  data-cuelume-close=""
                   className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] transition-[background-color,color,transform] duration-[160ms] ease-[var(--ease-out)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] active:scale-[0.95] motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)]"
                   aria-label="Cerrar modal"
                 >
@@ -555,207 +690,261 @@ export function CommandPalette({
               </div>
             </div>
 
-            {mode === 'palette' ? (
-              <div>
-                <div className="flex items-center gap-3 border-b border-[var(--border-subtle)] px-4 py-3">
-                  <Search className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
-                  <input
-                    ref={paletteInputRef}
-                    type="text"
-                    value={paletteQuery}
-                    onChange={(event) => setPaletteQuery(event.target.value)}
-                    placeholder="Buscar sección o acción..."
-                    className="w-full bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
-                  />
-                  <kbd className="hidden rounded border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-muted)] sm:inline">
-                    Esc
-                  </kbd>
-                </div>
-
-                <div className="p-2">
-                  <div className="px-2 py-1 text-[11px] font-medium text-[var(--text-muted)]">
-                    Navegación rápida
+            <AnimatePresence mode="wait" initial={false}>
+              {mode === 'palette' ? (
+                <motion.div
+                  key="mode-palette"
+                  initial={
+                    shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 4 }
+                  }
+                  animate={
+                    shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }
+                  }
+                  exit={
+                    shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }
+                  }
+                  transition={{
+                    duration: shouldReduceMotion ? 0.1 : 0.14,
+                    ease: [0.23, 1, 0.32, 1],
+                  }}
+                >
+                  <div className="flex items-center gap-3 border-b border-[var(--border-subtle)] px-4 py-3">
+                    <Search className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+                    <input
+                      ref={paletteInputRef}
+                      type="text"
+                      value={paletteQuery}
+                      onChange={(event) => setPaletteQuery(event.target.value)}
+                      placeholder="Buscar sección, tema o acción..."
+                      className="w-full bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+                    />
+                    <kbd className="hidden rounded border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-muted)] sm:inline">
+                      Esc
+                    </kbd>
                   </div>
 
-                  {filteredActions.length > 0 ? (
-                    filteredActions.map((action) => (
+                  <div className="max-h-[24rem] overflow-y-auto p-2">
+                    <div className="px-2 py-1 text-[11px] font-medium text-[var(--text-muted)]">
+                      Navegación y tema
+                    </div>
+
+                    {filteredActions.length > 0 ? (
+                      filteredActions.map((action) => (
+                        <button
+                          key={action.id}
+                          type="button"
+                          onClick={action.run}
+                          className="flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-left text-sm text-[var(--text-primary)] transition-[background-color,color,transform] duration-[160ms] ease-[var(--ease-out)] hover:bg-[var(--bg-surface-hover)] active:scale-[0.99] motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)]"
+                        >
+                          <span className="inline-flex items-center gap-2">
+                            {action.group === 'theme' &&
+                              (isDarkActive ? (
+                                <Sun className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+                              ) : (
+                                <Moon className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+                              ))}
+                            <span>{action.label}</span>
+                          </span>
+                          <span className="font-mono text-xs text-[var(--text-muted)]">
+                            {action.hint}
+                          </span>
+                        </button>
+                      ))
+                    ) : (
+                      <p className="px-3 py-3 text-xs text-[var(--text-muted)]">
+                        Sin coincidencias para &quot;{paletteQuery}&quot;.
+                      </p>
+                    )}
+
+                    <div className="mt-1 border-t border-[var(--border-subtle)] pt-1">
                       <button
-                        key={action.id}
                         type="button"
-                        onClick={action.run}
+                        onClick={() => onModeChange('terminal')}
                         className="flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-left text-sm text-[var(--text-primary)] transition-[background-color,color,transform] duration-[160ms] ease-[var(--ease-out)] hover:bg-[var(--bg-surface-hover)] active:scale-[0.99] motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)]"
                       >
-                        <span>{action.label}</span>
-                        <span className="font-mono text-xs text-[var(--text-muted)]">
-                          {action.hint}
+                        <span className="inline-flex items-center gap-2">
+                          <Terminal className="h-4 w-4 text-[var(--accent-primary)]" />
+                          <span>Cambiar a modo Terminal</span>
+                        </span>
+                        <ArrowRight className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void copyEmailToClipboard()
+                        }}
+                        className="flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-left text-sm font-medium text-[var(--accent-soft-text)] transition-[background-color,color,transform] duration-[160ms] ease-[var(--ease-out)] hover:bg-[var(--accent-soft-bg)] active:scale-[0.99] motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)]"
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          {copiedEmail ? (
+                            <Check className="h-4 w-4 text-[var(--accent-primary)]" />
+                          ) : (
+                            <Copy className="h-4 w-4 text-[var(--accent-primary)]" />
+                          )}
+                          <span>
+                            {copiedEmail
+                              ? 'Email copiado al portapapeles'
+                              : 'Copiar correo'}
+                          </span>
+                        </span>
+                        <span className="font-mono text-xs text-[var(--text-secondary)]">
+                          {profile.email}
                         </span>
                       </button>
-                    ))
-                  ) : (
-                    <p className="px-3 py-3 text-xs text-[var(--text-muted)]">
-                      Sin coincidencias para "{paletteQuery}".
-                    </p>
-                  )}
-
-                  <div className="mt-1 border-t border-[var(--border-subtle)] pt-1">
-                    <button
-                      type="button"
-                      onClick={() => onModeChange('terminal')}
-                      className="flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-left text-sm text-[var(--text-primary)] transition-[background-color,color,transform] duration-[160ms] ease-[var(--ease-out)] hover:bg-[var(--bg-surface-hover)] active:scale-[0.99] motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)]"
-                    >
-                      <span className="inline-flex items-center gap-2">
-                        <Terminal className="h-4 w-4 text-[var(--accent-primary)]" />
-                        <span>Abrir consola interactiva</span>
-                      </span>
-                      <ArrowRight className="h-3.5 w-3.5 text-[var(--text-muted)]" />
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={handleCopyEmail}
-                      className="flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-left text-sm font-medium text-[var(--accent-soft-text)] transition-[background-color,color,transform] duration-[160ms] ease-[var(--ease-out)] hover:bg-[var(--accent-soft-bg)] active:scale-[0.99] motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)]"
-                    >
-                      <span className="inline-flex items-center gap-2">
-                        {copiedEmail ? (
-                          <Check className="h-4 w-4 text-[var(--accent-primary)]" />
-                        ) : (
-                          <Copy className="h-4 w-4 text-[var(--accent-primary)]" />
-                        )}
-                        <span>
-                          {copiedEmail
-                            ? 'Email copiado al portapapeles'
-                            : 'Copiar email'}
-                        </span>
-                      </span>
-                      <span className="font-mono text-xs text-[var(--text-secondary)]">
-                        {profile.email}
-                      </span>
-                    </button>
+                    </div>
                   </div>
-                </div>
-              </div>
-            ) : (
-              <div>
-                {/* Barra rápida de comandos */}
-                <div className="flex flex-wrap items-center gap-1.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] px-4 py-2">
-                  {quickChips.map((chip) => (
-                    <button
-                      key={chip}
-                      type="button"
-                      onClick={() => {
-                        executeCommand(chip)
-                        terminalInputRef.current?.focus()
-                      }}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-secondary)] transition-[background-color,border-color,color,transform] duration-[150ms] ease-[var(--ease-out)] hover:border-[var(--accent-soft-border)] hover:bg-[var(--accent-soft-bg)] hover:text-[var(--accent-soft-text)] active:scale-[0.96] motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)]"
-                    >
-                      {chip.startsWith('theme dark') && (
-                        <Moon className="h-2.5 w-2.5" />
-                      )}
-                      {chip.startsWith('theme light') && (
-                        <Sun className="h-2.5 w-2.5" />
-                      )}
-                      <span>{chip}</span>
-                    </button>
-                  ))}
-                </div>
-
-                {/* Historial de salida */}
-                <div
-                  onClick={() => {
-                    if (window.getSelection()?.toString()) return
-                    terminalInputRef.current?.focus()
+                </motion.div>
+              ) : (
+                <motion.div
+                  key="mode-terminal"
+                  initial={
+                    shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 4 }
+                  }
+                  animate={
+                    shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }
+                  }
+                  exit={
+                    shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }
+                  }
+                  transition={{
+                    duration: shouldReduceMotion ? 0.1 : 0.14,
+                    ease: [0.23, 1, 0.32, 1],
                   }}
-                  className="h-72 cursor-text space-y-2.5 overflow-y-auto bg-[var(--bg-canvas)]/55 px-4 py-3 font-mono text-xs leading-relaxed sm:h-80"
                 >
-                  {entries.length === 0 && (
-                    <p className="text-[var(--text-muted)]">
-                      Consola limpia. Escribe &quot;help&quot; para comenzar.
-                    </p>
-                  )}
-
-                  {entries.map((entry) => {
-                    const isStreaming = entry.id === streamingEntryId
-                    const displayedText = isStreaming
-                      ? entry.text.slice(0, streamedChars)
-                      : entry.text
-
-                    if (entry.kind === 'command') {
-                      return (
-                        <div
-                          key={entry.id}
-                          className="flex items-baseline gap-2 text-[var(--text-primary)]"
-                        >
-                          <span className="select-none text-[var(--accent-primary)]">
-                            $
-                          </span>
-                          <span className="font-semibold">{entry.text}</span>
-                        </div>
-                      )
-                    }
-
-                    const colorClass =
-                      entry.kind === 'error'
-                        ? 'text-rose-600 dark:text-rose-400'
-                        : entry.kind === 'system'
-                          ? 'text-[var(--text-muted)]'
-                          : 'text-[var(--text-secondary)]'
-
-                    return (
-                      <pre
-                        key={entry.id}
-                        className={`whitespace-pre-wrap break-words font-mono ${colorClass}`}
+                  {/* Chips clickeables discretos con comandos sugeridos */}
+                  <div className="flex flex-wrap items-center gap-1.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] px-4 py-2">
+                    <span className="mr-1 font-mono text-[10px] text-[var(--text-muted)]">
+                      Sugeridos:
+                    </span>
+                    {SUGGESTED_CHIPS.map((chip) => (
+                      <button
+                        key={chip}
+                        type="button"
+                        onClick={() => {
+                          void executeCommand(chip)
+                          terminalInputRef.current?.focus()
+                        }}
+                        className="inline-flex cursor-pointer items-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-secondary)] transition-[background-color,border-color,color,transform] duration-[150ms] ease-[var(--ease-out)] hover:border-[var(--accent-soft-border)] hover:bg-[var(--accent-soft-bg)] hover:text-[var(--accent-soft-text)] active:scale-[0.96] motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)]"
                       >
-                        {displayedText}
-                        {isStreaming && (
-                          <span
-                            aria-hidden="true"
-                            className="ml-0.5 inline-block h-3.5 w-1.5 translate-y-0.5 bg-[var(--accent-primary)]"
-                          />
-                        )}
-                      </pre>
-                    )
-                  })}
-                  <div ref={terminalEndRef} />
-                </div>
+                        {chip}
+                      </button>
+                    ))}
+                  </div>
 
-                {/* Prompt de entrada */}
-                <form
-                  onSubmit={handleTerminalSubmit}
-                  className="flex items-center gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3 font-mono text-xs"
-                >
-                  <span className="shrink-0 select-none font-semibold text-[var(--accent-primary)]">
-                    ~$
-                  </span>
-                  <input
-                    ref={terminalInputRef}
-                    type="text"
-                    value={terminalInput}
-                    onChange={(event) => {
-                      setTerminalInput(event.target.value)
-                      if (historyIndex !== -1) {
-                        setHistoryIndex(-1)
-                      }
+                  {/* Historial de salida */}
+                  <div
+                    onClick={() => {
+                      if (window.getSelection()?.toString()) return
+                      terminalInputRef.current?.focus()
                     }}
-                    onKeyDown={handleTerminalKeyDown}
-                    placeholder="help, about, stack, projects, contact, theme dark/light, clear"
-                    aria-label="Comando de consola"
-                    autoComplete="off"
-                    autoCorrect="off"
-                    autoCapitalize="off"
-                    spellCheck={false}
-                    className="w-full bg-transparent text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none sm:text-[13px]"
-                  />
-                  <button
-                    type="submit"
-                    className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-2 py-1 text-[11px] font-medium text-[var(--text-secondary)] transition-[background-color,color,transform] duration-[150ms] ease-[var(--ease-out)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] active:scale-[0.96] motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)]"
-                    aria-label="Ejecutar comando"
+                    className="h-72 cursor-text space-y-2.5 overflow-y-auto bg-[var(--bg-canvas)]/60 px-4 py-3 font-mono text-xs leading-relaxed sm:h-80"
                   >
-                    <span>Enter</span>
-                    <CornerDownLeft className="h-3 w-3" />
-                  </button>
-                </form>
-              </div>
-            )}
+                    {entries.length === 0 && (
+                      <p className="text-[var(--text-muted)]">
+                        Terminal limpia. Escribe &quot;help&quot; para comenzar.
+                      </p>
+                    )}
+
+                    {entries.map((entry) => {
+                      const isStreaming = entry.id === streamingEntryId
+                      const displayedText = isStreaming
+                        ? entry.text.slice(0, streamedChars)
+                        : entry.text
+
+                      if (entry.kind === 'command') {
+                        return (
+                          <div
+                            key={entry.id}
+                            className="flex flex-wrap items-baseline gap-x-2 text-[var(--text-primary)]"
+                          >
+                            <span className="select-none text-[var(--accent-primary)]">
+                              {TERMINAL_PROMPT}
+                            </span>
+                            <span className="font-semibold">{entry.text}</span>
+                          </div>
+                        )
+                      }
+
+                      const colorClass =
+                        entry.kind === 'error'
+                          ? 'text-rose-600 dark:text-rose-400'
+                          : entry.kind === 'system'
+                            ? 'text-[var(--text-muted)]'
+                            : 'text-[var(--text-secondary)]'
+
+                      return (
+                        <motion.pre
+                          key={entry.id}
+                          initial={
+                            shouldReduceMotion
+                              ? { opacity: 0 }
+                              : { opacity: 0, y: 2 }
+                          }
+                          animate={
+                            shouldReduceMotion
+                              ? { opacity: 1 }
+                              : { opacity: 1, y: 0 }
+                          }
+                          transition={{
+                            duration: shouldReduceMotion ? 0.12 : 0.15,
+                            ease: [0.23, 1, 0.32, 1],
+                          }}
+                          className={`whitespace-pre-wrap break-words font-mono ${colorClass}`}
+                        >
+                          {displayedText}
+                          {isStreaming && (
+                            <span
+                              aria-hidden="true"
+                              className="ml-0.5 inline-block h-3.5 w-1.5 translate-y-0.5 bg-[var(--accent-primary)]"
+                            />
+                          )}
+                        </motion.pre>
+                      )
+                    })}
+                    <div ref={terminalEndRef} />
+                  </div>
+
+                  {/* Prompt de entrada */}
+                  <form
+                    onSubmit={handleTerminalSubmit}
+                    className="flex items-center gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3 font-mono text-xs"
+                  >
+                    <span className="shrink-0 select-none font-semibold text-[var(--accent-primary)]">
+                      {TERMINAL_PROMPT}
+                    </span>
+                    <input
+                      ref={terminalInputRef}
+                      type="text"
+                      data-cuelume-type=""
+                      value={terminalInput}
+                      onChange={(event) => {
+                        setTerminalInput(event.target.value)
+                        if (historyIndex !== -1) {
+                          setHistoryIndex(-1)
+                        }
+                      }}
+                      onKeyDown={handleTerminalKeyDown}
+                      placeholder="help, whoami, stack, social, goto proyectos..."
+                      aria-label="Comando de terminal"
+                      autoComplete="off"
+                      autoCorrect="off"
+                      autoCapitalize="off"
+                      spellCheck={false}
+                      className="min-w-0 flex-1 bg-transparent text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none sm:text-[13px]"
+                    />
+                    <button
+                      type="submit"
+                      className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-2 py-1 text-[11px] font-medium text-[var(--text-secondary)] transition-[background-color,color,transform] duration-[150ms] ease-[var(--ease-out)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] active:scale-[0.96] motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)]"
+                      aria-label="Ejecutar comando"
+                    >
+                      <span className="hidden sm:inline">Enter</span>
+                      <CornerDownLeft className="h-3 w-3" />
+                    </button>
+                  </form>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </motion.div>
         </motion.div>
       )}

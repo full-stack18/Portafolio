@@ -1,10 +1,12 @@
-import { useEffect, useState, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { Blocks, BookOpen, Clock, ShieldCheck, Sparkles, User } from 'lucide-react'
 import {
   motion,
   useMotionValue,
   useReducedMotion,
+  useScroll,
   useSpring,
+  useTransform,
   type HTMLMotionProps,
 } from 'motion/react'
 import type { DeveloperProfile } from '../types/portfolio'
@@ -69,22 +71,24 @@ const focusPillars: readonly FocusPillar[] = [
 
 const MAX_TILT_DEG = 4
 const TILT_SPRING_CONFIG = { stiffness: 220, damping: 24, mass: 0.6 }
+const PARALLAX_SPRING_CONFIG = { stiffness: 140, damping: 24, mass: 0.4 }
 const FINE_HOVER_QUERY = '(hover: hover) and (pointer: fine)'
+const DESKTOP_GRID_QUERY = '(min-width: 1024px)'
 
-function useFineHover(): boolean {
-  const [supportsFineHover, setSupportsFineHover] = useState(false)
+function useMediaQuery(query: string): boolean {
+  const [matches, setMatches] = useState(false)
 
   useEffect(() => {
-    const mediaQuery = window.matchMedia(FINE_HOVER_QUERY)
-    const updateMatch = () => setSupportsFineHover(mediaQuery.matches)
+    const mediaQuery = window.matchMedia(query)
+    const updateMatch = () => setMatches(mediaQuery.matches)
 
     updateMatch()
     mediaQuery.addEventListener('change', updateMatch)
 
     return () => mediaQuery.removeEventListener('change', updateMatch)
-  }, [])
+  }, [query])
 
-  return supportsFineHover
+  return matches
 }
 
 interface TiltBentoCardProps extends HTMLMotionProps<'article'> {
@@ -151,9 +155,22 @@ function TiltBentoCard({ children, tiltEnabled, style, onPointerMove, onPointerL
 
 export function About({ profile }: AboutProps) {
   const shouldReduceMotion = useReducedMotion()
-  const supportsFineHover = useFineHover()
+  const supportsFineHover = useMediaQuery(FINE_HOVER_QUERY)
+  const isDesktopGrid = useMediaQuery(DESKTOP_GRID_QUERY)
   const tiltEnabled = supportsFineHover && !shouldReduceMotion
+  const parallaxEnabled = isDesktopGrid && !shouldReduceMotion
+  const gridRef = useRef<HTMLDivElement>(null)
   const [now, setNow] = useState<Date>(() => new Date())
+
+  const { scrollYProgress } = useScroll({
+    target: gridRef,
+    offset: ['start end', 'end start'],
+  })
+
+  const rawLeftColumnY = useTransform(scrollYProgress, [0, 1], [-14, 14])
+  const rawRightColumnY = useTransform(scrollYProgress, [0, 1], [14, -14])
+  const leftColumnY = useSpring(rawLeftColumnY, PARALLAX_SPRING_CONFIG)
+  const rightColumnY = useSpring(rawRightColumnY, PARALLAX_SPRING_CONFIG)
 
   useEffect(() => {
     const intervalId = window.setInterval(() => {
@@ -167,18 +184,22 @@ export function About({ profile }: AboutProps) {
   const limaDate = limaDateFormatter.format(now)
 
   const getMotionProps = (index: number) => ({
-    initial: shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 16, scale: 0.985 },
-    whileInView: shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 },
-    viewport: { once: true, amount: 0.25 } as const,
+    initial: shouldReduceMotion
+      ? { opacity: 0 }
+      : { opacity: 0, y: 22, scale: 0.96, filter: 'blur(6px)' },
+    whileInView: shouldReduceMotion
+      ? { opacity: 1 }
+      : { opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' },
+    viewport: { once: true, amount: 'some' } as const,
     transition: {
-      duration: shouldReduceMotion ? 0.2 : 0.34,
-      delay: shouldReduceMotion ? 0 : index * 0.055,
+      duration: shouldReduceMotion ? 0.2 : 0.42,
+      delay: shouldReduceMotion ? 0 : index * 0.065,
       ease: EASE_OUT,
     },
   })
 
   const cardBaseClass =
-    'group relative overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-xs transition-[border-color,box-shadow] duration-[200ms] ease-[var(--ease-out)] [@media(hover:hover)_and_(pointer:fine)]:hover:border-[var(--border-strong,var(--border-subtle))] [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-sm'
+    'group relative h-full overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-xs transition-[border-color,box-shadow] duration-[200ms] ease-[var(--ease-out)] [@media(hover:hover)_and_(pointer:fine)]:hover:border-[var(--border-strong,var(--border-subtle))] [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-sm'
 
   return (
     <section id="sobre-mi" className="border-b border-[var(--border-subtle)] py-16 sm:py-20">
@@ -188,13 +209,20 @@ export function About({ profile }: AboutProps) {
           <span>Sobre mí</span>
         </div>
 
-        <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-12 lg:gap-5">
+        <div
+          ref={gridRef}
+          className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-12 lg:gap-5"
+        >
           {/* Tarjeta principal: Presentación y enfoque Ingeniería de Sistemas / Full-Stack */}
-          <TiltBentoCard
-            {...getMotionProps(0)}
-            tiltEnabled={tiltEnabled}
-            className={`${cardBaseClass} flex flex-col justify-between sm:col-span-2 lg:col-span-7 lg:row-span-2 lg:p-7`}
+          <motion.div
+            style={parallaxEnabled ? { y: leftColumnY } : undefined}
+            className="sm:col-span-2 lg:col-span-7 lg:row-span-2"
           >
+            <TiltBentoCard
+              {...getMotionProps(0)}
+              tiltEnabled={tiltEnabled}
+              className={`${cardBaseClass} flex flex-col justify-between lg:p-7`}
+            >
             <div className="relative z-10">
               <div className="inline-flex items-center gap-2 rounded-full border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] px-3 py-1 text-xs font-medium text-[var(--accent-soft-text)]">
                 <Sparkles className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
@@ -225,14 +253,19 @@ export function About({ profile }: AboutProps) {
                 </div>
               ))}
             </div>
-          </TiltBentoCard>
+            </TiltBentoCard>
+          </motion.div>
 
           {/* Tarjeta compacta: Hora local en vivo (America/Lima, UTC-5) + disponibilidad */}
-          <TiltBentoCard
-            {...getMotionProps(1)}
-            tiltEnabled={tiltEnabled}
-            className={`${cardBaseClass} flex flex-col justify-between lg:col-span-5`}
+          <motion.div
+            style={parallaxEnabled ? { y: rightColumnY } : undefined}
+            className="lg:col-span-5"
           >
+            <TiltBentoCard
+              {...getMotionProps(1)}
+              tiltEnabled={tiltEnabled}
+              className={`${cardBaseClass} flex flex-col justify-between`}
+            >
             <div className="relative z-10 flex items-center justify-between gap-3">
               <span className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] px-3 py-1 text-xs font-medium text-[var(--text-secondary)]">
                 <span className="relative flex h-2 w-2" aria-hidden="true">
@@ -264,19 +297,25 @@ export function About({ profile }: AboutProps) {
                 {limaDate}
               </p>
             </div>
-          </TiltBentoCard>
+            </TiltBentoCard>
+          </motion.div>
 
           {/* Tarjetas breves de enfoque técnico actual */}
           {focusPillars.map((pillar, index) => {
             const Icon = pillar.icon
+            const columnY = pillar.id === 'strict-typing' ? leftColumnY : rightColumnY
 
             return (
-              <TiltBentoCard
+              <motion.div
                 key={pillar.id}
-                {...getMotionProps(index + 2)}
-                tiltEnabled={tiltEnabled}
-                className={`${cardBaseClass} flex flex-col justify-between ${pillar.spanClass}`}
+                style={parallaxEnabled ? { y: columnY } : undefined}
+                className={pillar.spanClass}
               >
+                <TiltBentoCard
+                  {...getMotionProps(index + 2)}
+                  tiltEnabled={tiltEnabled}
+                  className={`${cardBaseClass} flex flex-col justify-between`}
+                >
                 <div>
                   <div className="relative z-10 flex items-center gap-3">
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] text-[var(--accent-primary)]">
@@ -307,7 +346,8 @@ export function About({ profile }: AboutProps) {
                     ))}
                   </ul>
                 ) : null}
-              </TiltBentoCard>
+                </TiltBentoCard>
+              </motion.div>
             )
           })}
         </div>

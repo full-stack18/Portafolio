@@ -26,13 +26,13 @@ function supportsFineHover() {
 
 function ToolMarqueeItem({ tool }: { tool: ToolItem }) {
   return (
-    <li className="group flex shrink-0 flex-col items-center gap-2.5 select-none">
+    <li className="group flex shrink-0 flex-col items-center gap-2 select-none transition-transform duration-[200ms] ease-[var(--ease-out)] motion-reduce:transition-none motion-reduce:transform-none [@media(hover:hover)_and_(pointer:fine)]:hover:-translate-y-0.5 [@media(hover:hover)_and_(pointer:fine)]:hover:scale-105 motion-reduce:[@media(hover:hover)_and_(pointer:fine)]:hover:scale-100 motion-reduce:[@media(hover:hover)_and_(pointer:fine)]:hover:translate-y-0">
       <div className="relative flex items-center justify-center">
         <span
-          className="pointer-events-none absolute left-1/2 top-1/2 h-16 w-16 -translate-x-1/2 -translate-y-1/2 rounded-full bg-sky-500/35 opacity-0 blur-xl transition-opacity duration-[200ms] ease-[var(--ease-out)] motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100 dark:bg-sky-400/45"
+          className="pointer-events-none absolute left-1/2 top-1/2 h-16 w-16 -translate-x-1/2 -translate-y-1/2 rounded-full bg-sky-500/25 opacity-0 blur-xl transition-opacity duration-[200ms] ease-[var(--ease-out)] motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100 dark:bg-sky-400/30"
           aria-hidden="true"
         />
-        <span className="relative z-10 flex shrink-0 items-center justify-center transition-transform duration-[200ms] ease-[var(--ease-out)] motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-[1.12] motion-reduce:[@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-100">
+        <span className="relative z-10 flex shrink-0 items-center justify-center">
           <TechIcon name={tool.name} className="h-11 w-11 sm:h-12 sm:w-12" />
         </span>
       </div>
@@ -53,11 +53,21 @@ export function SkillsAndTools({ skills, tools }: SkillsAndToolsProps) {
     }
   }
 
+  const sectionHeaderMotion = {
+    initial: shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 16 },
+    whileInView: shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 },
+    viewport: { once: true, amount: 'some' } as const,
+    transition: {
+      duration: shouldReduceMotion ? 0.2 : 0.36,
+      ease: EASE_OUT,
+    },
+  }
+
   return (
     <>
-      <section id="habilidades" className="border-b border-[var(--border-subtle)] py-16 sm:py-20">
+      <section id="habilidades" className="relative py-16 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <div className="max-w-2xl">
+          <motion.div {...sectionHeaderMotion} className="max-w-2xl">
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-[var(--accent-soft-text)]">
               <Cpu className="h-4 w-4 text-[var(--accent-primary)]" />
               <span>Especialidades</span>
@@ -69,7 +79,7 @@ export function SkillsAndTools({ skills, tools }: SkillsAndToolsProps) {
               Áreas en las que diseño y construyo software de extremo a extremo, combinando
               interfaces claras con lógica de servidor sólida.
             </p>
-          </div>
+          </motion.div>
 
           <div
             className={
@@ -137,27 +147,31 @@ export function SkillsAndTools({ skills, tools }: SkillsAndToolsProps) {
                       {group.description}
                     </p>
 
-                    <ul className="mt-5 min-w-0 space-y-2.5 border-t border-[var(--border-subtle)] pt-4">
+                    <ul className="mt-5 min-w-0 space-y-1.5 border-t border-[var(--border-subtle)] pt-4">
                       {group.items.map((item, itemIndex) => (
-                        <li
+                        <motion.li
                           key={item}
-                          style={
+                          initial={
                             shouldReduceMotion
-                              ? undefined
-                              : { transitionDelay: `${itemIndex * 25}ms` }
+                              ? { opacity: 0 }
+                              : { opacity: 0, y: 10 }
                           }
-                          className="flex items-start gap-2.5 text-sm text-[var(--text-secondary)] transition-colors duration-[200ms] ease-[var(--ease-out)] [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-[var(--text-primary)]"
+                          whileInView={
+                            shouldReduceMotion
+                              ? { opacity: 1 }
+                              : { opacity: 1, y: 0 }
+                          }
+                          viewport={{ once: true, amount: 'some' }}
+                          transition={{
+                            duration: shouldReduceMotion ? 0.16 : 0.24,
+                            delay: shouldReduceMotion ? 0 : index * 0.05 + itemIndex * 0.032,
+                            ease: EASE_OUT,
+                          }}
+                          className="-mx-2 flex items-start gap-2.5 rounded-lg px-2 py-1 text-sm text-[var(--text-secondary)] transition-[background-color,color] duration-[160ms] ease-[var(--ease-out)] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-sky-500/[0.06] [@media(hover:hover)_and_(pointer:fine)]:hover:text-[var(--text-primary)] dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-sky-400/[0.07]"
                         >
-                          <CircleCheck
-                            style={
-                              shouldReduceMotion
-                                ? undefined
-                                : { transitionDelay: `${itemIndex * 25}ms` }
-                            }
-                            className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-primary)] opacity-80 transition-opacity duration-[200ms] ease-[var(--ease-out)] [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100"
-                          />
+                          <CircleCheck className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-primary)] opacity-80 transition-opacity duration-[160ms] ease-[var(--ease-out)] [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100" />
                           <span className="min-w-0">{item}</span>
-                        </li>
+                        </motion.li>
                       ))}
                     </ul>
                   </article>
@@ -166,11 +180,25 @@ export function SkillsAndTools({ skills, tools }: SkillsAndToolsProps) {
             })}
           </div>
         </div>
+
+        <motion.div
+          aria-hidden="true"
+          initial={shouldReduceMotion ? { scaleX: 1 } : { scaleX: 0 }}
+          whileInView={{ scaleX: 1 }}
+          viewport={{ once: true, amount: 'some' }}
+          transition={
+            shouldReduceMotion
+              ? { duration: 0 }
+              : { duration: 0.65, ease: EASE_OUT }
+          }
+          style={{ transformOrigin: 'left center' }}
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-[var(--border-subtle)] via-sky-400/40 to-[var(--border-subtle)]"
+        />
       </section>
 
       <section id="herramientas" className="border-b border-[var(--border-subtle)] py-16 sm:py-20">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <div className="max-w-xl">
+          <motion.div {...sectionHeaderMotion} className="max-w-xl">
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-[var(--accent-soft-text)]">
               <Wrench className="h-4 w-4 text-[var(--accent-primary)]" />
               <span>Stack tecnológico</span>
@@ -181,9 +209,17 @@ export function SkillsAndTools({ skills, tools }: SkillsAndToolsProps) {
             <p className="mt-2 text-sm text-[var(--text-secondary)]">
               Tecnologías con las que diseño, construyo y despliego software.
             </p>
-          </div>
+          </motion.div>
 
-          <div
+          <motion.div
+            initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
+            whileInView={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 'some' }}
+            transition={{
+              duration: shouldReduceMotion ? 0.2 : 0.4,
+              delay: shouldReduceMotion ? 0 : 0.08,
+              ease: EASE_OUT,
+            }}
             className="marquee-row marquee-mask relative mt-6 w-full overflow-hidden py-8"
             aria-label="Carrusel de tecnologías"
           >
@@ -202,7 +238,7 @@ export function SkillsAndTools({ skills, tools }: SkillsAndToolsProps) {
                 ))}
               </ul>
             </div>
-          </div>
+          </motion.div>
         </div>
       </section>
     </>

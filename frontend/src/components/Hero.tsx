@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react'
-import { motion, useMotionValue, useReducedMotion, useSpring } from 'motion/react'
+import { motion, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform } from 'motion/react'
 import { ArrowRight, CodeXml, Terminal } from 'lucide-react'
 import type { DeveloperProfile } from '../types/portfolio'
 import { SocialIcon, socialBrandHoverClasses } from './SocialIcon'
 
 const MAGNETIC_MAX_OFFSET = 5
 const MAGNETIC_SPRING = { stiffness: 250, damping: 18 }
+const PARALLAX_SPRING = { stiffness: 140, damping: 24, mass: 0.25 }
 const DECRYPT_FRAME_INTERVAL_MS = 30
 const MATRIX_CHARS = '01$#%&*+<>/{}[]=_|~^'
 const MATRIX_COMPACT_CHARS = '01+*/=_|~^<>'
@@ -192,9 +193,31 @@ interface HeroProps {
 
 export function Hero({ profile, onOpenCommandPalette }: HeroProps) {
   const [avatarError, setAvatarError] = useState(false)
+  const heroRef = useRef<HTMLElement>(null)
   const spotlightRef = useRef<HTMLDivElement>(null)
   const rafRef = useRef<number | null>(null)
   const shouldReduceMotion = Boolean(useReducedMotion())
+
+  const { scrollYProgress } = useScroll({
+    target: heroRef,
+    offset: ['start start', 'end start'],
+  })
+
+  const smoothScrollProgress = useSpring(scrollYProgress, PARALLAX_SPRING)
+
+  const heroScale = useTransform(smoothScrollProgress, [0, 1], [1, 0.94])
+  const heroY = useTransform(smoothScrollProgress, [0, 1], [0, 60])
+  const heroOpacity = useTransform(smoothScrollProgress, [0, 1], [1, 0.15])
+  const heroFilter = useTransform(
+    smoothScrollProgress,
+    (p) => `blur(${(Math.max(0, Math.min(1, p)) * 4).toFixed(2)}px)`,
+  )
+
+  const cardY = useTransform(smoothScrollProgress, [0, 1], [0, -24])
+  const cardRotate = useTransform(smoothScrollProgress, [0, 1], [0, -1.5])
+
+  const avatarY = useTransform(smoothScrollProgress, [0, 1], [0, 24])
+  const avatarRotate = useTransform(smoothScrollProgress, [0, 1], [0, 2])
 
   const projectsMagnetic = useMagneticButton(shouldReduceMotion)
   const contactMagnetic = useMagneticButton(shouldReduceMotion)
@@ -245,10 +268,11 @@ export function Hero({ profile, onOpenCommandPalette }: HeroProps) {
 
   return (
     <section
+      ref={heroRef}
       id="inicio"
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      className="relative overflow-hidden border-b border-[var(--border-subtle)] py-16 sm:py-24"
+      className="relative overflow-hidden py-16 sm:py-24"
     >
       <div
         ref={spotlightRef}
@@ -256,7 +280,19 @@ export function Hero({ profile, onOpenCommandPalette }: HeroProps) {
         data-active="false"
         className="hero-spotlight pointer-events-none absolute inset-0 z-0"
       />
-      <div className="relative z-10 mx-auto grid max-w-6xl items-center gap-12 px-4 sm:px-6 lg:grid-cols-12">
+      <motion.div
+        style={
+          shouldReduceMotion
+            ? undefined
+            : {
+                scale: heroScale,
+                y: heroY,
+                opacity: heroOpacity,
+                filter: heroFilter,
+              }
+        }
+        className="relative z-10 mx-auto grid max-w-6xl items-center gap-12 px-4 sm:px-6 lg:grid-cols-12"
+      >
         {/* Columna izquierda: presentación principal */}
         <div className="lg:col-span-7">
           <div className="inline-flex items-center gap-2 rounded-full border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] px-3.5 py-1 text-xs font-medium text-[var(--accent-soft-text)]">
@@ -287,6 +323,7 @@ export function Hero({ profile, onOpenCommandPalette }: HeroProps) {
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <motion.a
               href="#proyectos"
+              data-cuelume-navigate=""
               style={{ ...projectsMagnetic.style, boxShadow: '0 2px 10px -2px var(--accent-shadow)' }}
               whileTap={shouldReduceMotion ? undefined : { scale: 0.97 }}
               transition={{ scale: { duration: 0.12, ease: [0.23, 1, 0.32, 1] } }}
@@ -299,6 +336,7 @@ export function Hero({ profile, onOpenCommandPalette }: HeroProps) {
 
             <motion.a
               href="#contacto"
+              data-cuelume-navigate=""
               style={contactMagnetic.style}
               whileTap={shouldReduceMotion ? undefined : { scale: 0.97 }}
               transition={{ scale: { duration: 0.12, ease: [0.23, 1, 0.32, 1] } }}
@@ -311,6 +349,7 @@ export function Hero({ profile, onOpenCommandPalette }: HeroProps) {
             <motion.button
               type="button"
               onClick={onOpenCommandPalette}
+              data-cuelume-open=""
               aria-haspopup="dialog"
               style={terminalMagnetic.style}
               whileTap={shouldReduceMotion ? undefined : { scale: 0.97 }}
@@ -355,7 +394,14 @@ export function Hero({ profile, onOpenCommandPalette }: HeroProps) {
         {/* Columna derecha: tarjeta técnica estilo editor + retrato protagonista */}
         <div className="lg:col-span-5">
           <div className="relative sm:pb-6">
-            <div className="border-beam overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-xl dark:shadow-2xl">
+            <div
+              aria-hidden="true"
+              className="hero-cyan-glow pointer-events-none absolute -inset-16 z-0 rounded-full blur-2xl sm:-inset-20"
+            />
+            <motion.div
+              style={shouldReduceMotion ? undefined : { y: cardY, rotate: cardRotate }}
+              className="border-beam relative z-10 overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-xl dark:shadow-2xl"
+            >
               <div className="flex items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-4 py-3">
                 <div className="flex items-center gap-1.5">
                   <span className="h-2.5 w-2.5 rounded-full bg-rose-500/80" />
@@ -390,31 +436,46 @@ export const profile: Developer = {
                 <span>API Backend: lista para Etapa 3</span>
                 <span className="font-mono text-[var(--accent-primary)]">TS strict: ON</span>
               </div>
-            </div>
+            </motion.div>
 
             {/* Tarjeta retrato protagonista superpuesta */}
-            <div className="group/avatar relative z-20 mx-auto -mt-12 h-60 w-52 overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface-elevated)] shadow-2xl ring-4 ring-[var(--bg-canvas)] transition-[transform,box-shadow] duration-200 ease-[var(--ease-out)] sm:absolute sm:-bottom-6 sm:-right-5 sm:mx-0 sm:mt-0 sm:h-64 sm:w-56 lg:-bottom-8 lg:-right-6 lg:h-72 lg:w-60 [@media(hover:hover)_and_(pointer:fine)]:hover:-translate-y-1 [@media(hover:hover)_and_(pointer:fine)]:hover:scale-[1.02] motion-reduce:transform-none">
-              {!avatarError ? (
-                <img
-                  src="/hero-image.jpg"
-                  alt={`Foto de perfil de ${profile.name}`}
-                  onError={() => setAvatarError(true)}
-                  className="h-full w-full object-cover object-center transition-transform duration-200 ease-[var(--ease-out)] [@media(hover:hover)_and_(pointer:fine)]:group-hover/avatar:scale-[1.03] motion-reduce:transform-none"
-                />
-              ) : (
-                <div className="flex h-full w-full items-center justify-center bg-[var(--bg-surface-elevated)]">
-                  <span
-                    aria-label={profile.name}
-                    className="font-pixel select-none bg-gradient-to-br from-sky-600 to-cyan-500 bg-clip-text text-4xl font-bold tracking-tight text-transparent dark:from-sky-400 dark:to-cyan-300 sm:text-5xl"
-                  >
-                    JC
-                  </span>
-                </div>
-              )}
-            </div>
+            <motion.div
+              style={shouldReduceMotion ? undefined : { y: avatarY, rotate: avatarRotate }}
+              className="relative z-20 mx-auto -mt-12 h-60 w-52 sm:absolute sm:-bottom-6 sm:-right-5 sm:mx-0 sm:mt-0 sm:h-64 sm:w-56 lg:-bottom-8 lg:-right-6 lg:h-72 lg:w-60"
+            >
+              <div className="group/avatar h-full w-full overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface-elevated)] shadow-2xl ring-4 ring-[var(--bg-canvas)] transition-[transform,box-shadow] duration-200 ease-[var(--ease-out)] [@media(hover:hover)_and_(pointer:fine)]:hover:-translate-y-1 [@media(hover:hover)_and_(pointer:fine)]:hover:scale-[1.02] motion-reduce:transform-none">
+                {!avatarError ? (
+                  <img
+                    src="/hero-image.jpg"
+                    alt={`Foto de perfil de ${profile.name}`}
+                    onError={() => setAvatarError(true)}
+                    className="h-full w-full object-cover object-center transition-transform duration-200 ease-[var(--ease-out)] [@media(hover:hover)_and_(pointer:fine)]:group-hover/avatar:scale-[1.03] motion-reduce:transform-none"
+                  />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center bg-[var(--bg-surface-elevated)]">
+                    <span
+                      aria-label={profile.name}
+                      className="font-pixel select-none bg-gradient-to-br from-sky-600 to-cyan-500 bg-clip-text text-4xl font-bold tracking-tight text-transparent dark:from-sky-400 dark:to-cyan-300 sm:text-5xl"
+                    >
+                      JC
+                    </span>
+                  </div>
+                )}
+              </div>
+            </motion.div>
           </div>
         </div>
-      </div>
+      </motion.div>
+
+      {/* Transición continua hacia la sección "Sobre mí" */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-20 bg-gradient-to-b from-transparent to-[var(--bg-canvas)]"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-px bg-gradient-to-r from-transparent via-[var(--border-subtle)] to-transparent"
+      />
     </section>
   )
 }

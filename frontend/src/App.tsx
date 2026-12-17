@@ -1,3 +1,6 @@
+import { bind, play, setTheme as setCuelumeTheme, type ThemeName } from 'cuelume'
+import Lenis from 'lenis'
+import { motion, useReducedMotion, useScroll, useSpring } from 'motion/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { About } from './components/About'
@@ -18,6 +21,8 @@ import {
 import type { CommandPaletteMode, ThemeMode } from './types/portfolio'
 
 const THEME_STORAGE_KEY = 'theme'
+// Tema de sonido de cuelume: 'mech' | 'default' | 'bubble' | 'press'
+const CUELUME_THEME: ThemeName = 'mech'
 const SECTION_IDS = [
   'sobre-mi',
   'habilidades',
@@ -51,12 +56,31 @@ function applyTheme(mode: ThemeMode) {
 
 function App() {
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false)
+  const commandPaletteOpenRef = useRef(commandPaletteOpen)
   const [commandPaletteMode, setCommandPaletteMode] =
     useState<CommandPaletteMode>('palette')
   const [theme, setTheme] = useState<ThemeMode>(getInitialTheme)
   const [activeSection, setActiveSection] = useState<SectionId | null>(null)
+  const hasSyncedInitialHashRef = useRef(false)
   const [emailToastVisible, setEmailToastVisible] = useState(false)
   const emailToastTimeoutRef = useRef<number | null>(null)
+  const shouldReduceMotion = Boolean(useReducedMotion())
+  const { scrollYProgress } = useScroll()
+  const smoothScrollProgress = useSpring(scrollYProgress, {
+    stiffness: 300,
+    damping: 35,
+    restDelta: 0.001,
+  })
+  const readingProgress = shouldReduceMotion ? scrollYProgress : smoothScrollProgress
+
+  useEffect(() => {
+    setCuelumeTheme(CUELUME_THEME)
+    return bind()
+  }, [])
+
+  useEffect(() => {
+    commandPaletteOpenRef.current = commandPaletteOpen
+  }, [commandPaletteOpen])
 
   useEffect(() => {
     return () => {
@@ -156,18 +180,50 @@ function App() {
     const handleShortcut = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault()
-        setCommandPaletteOpen((prev) => {
-          if (!prev) {
-            setCommandPaletteMode('palette')
-            return true
-          }
-          return false
-        })
+        if (!commandPaletteOpenRef.current) {
+          setCommandPaletteMode('palette')
+          setCommandPaletteOpen(true)
+          play('open')
+        } else {
+          setCommandPaletteOpen(false)
+          play('close')
+        }
       }
     }
 
     window.addEventListener('keydown', handleShortcut)
     return () => window.removeEventListener('keydown', handleShortcut)
+  }, [])
+
+  // Scroll suave global con Lenis, respetando prefers-reduced-motion y enlaces #ancla del Navbar.
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let lenis: Lenis | null = null
+
+    const syncLenis = () => {
+      if (mediaQuery.matches) {
+        lenis?.destroy()
+        lenis = null
+        return
+      }
+
+      if (!lenis) {
+        lenis = new Lenis({
+          autoRaf: true,
+          anchors: true,
+          respectReducedMotion: true,
+        })
+      }
+    }
+
+    syncLenis()
+    mediaQuery.addEventListener('change', syncLenis)
+
+    return () => {
+      mediaQuery.removeEventListener('change', syncLenis)
+      lenis?.destroy()
+      lenis = null
+    }
   }, [])
 
   // Scroll spy para resaltar la sección visible en el Navbar.
@@ -232,8 +288,31 @@ function App() {
     }
   }, [])
 
+  // Sincroniza el #hash de la URL con la sección activa sin generar saltos ni entradas en el historial.
+  useEffect(() => {
+    if (!hasSyncedInitialHashRef.current) {
+      hasSyncedInitialHashRef.current = true
+      return
+    }
+
+    const sectionId = activeSection ?? 'inicio'
+    const baseUrl = window.location.pathname + window.location.search
+    const nextUrl = sectionId === 'inicio' ? baseUrl : `#${sectionId}`
+    const targetFullUrl = sectionId === 'inicio' ? baseUrl : `${baseUrl}#${sectionId}`
+    const currentFullUrl = baseUrl + window.location.hash
+
+    if (currentFullUrl !== targetFullUrl) {
+      window.history.replaceState(null, '', nextUrl)
+    }
+  }, [activeSection])
+
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      <motion.div
+        aria-hidden="true"
+        style={{ scaleX: readingProgress }}
+        className="pointer-events-none fixed inset-x-0 top-0 z-50 h-[2px] origin-left bg-gradient-to-r from-sky-400 to-cyan-300"
+      />
       <Navbar
         developerName={developerProfile.name}
         theme={theme}

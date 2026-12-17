@@ -12,7 +12,7 @@ export const developerProfile: DeveloperProfile = {
     'Construyo aplicaciones web modernas con TypeScript, React, Tailwind CSS y Node.js, priorizando código limpio y arquitectura comprensible.',
   location: 'Remoto / Latinoamérica',
   availability: 'Disponible para nuevos proyectos',
-  email: 'contacto@tudominio.dev',
+  email: 'juanchaupinsota@gmail.com',
   bioParagraphs: [
     'Soy desarrollador de software enfocado en crear productos digitales rápidos, mantenibles y con una experiencia de usuario cuidada de principio a fin.',
     'Me interesa entender a fondo cómo funcionan las herramientas que uso: desde el tipado estático en TypeScript y el diseño de interfaces en React + Tailwind, hasta el diseño de APIs seguras y escalables en Node.js.',
@@ -26,26 +26,26 @@ export const developerProfile: DeveloperProfile = {
     {
       platform: 'github',
       label: 'GitHub',
-      url: 'https://github.com/tu-usuario',
-      handle: '@tu-usuario',
+      url: 'https://github.com/full-stack18',
+      handle: '@full-stack18',
     },
     {
       platform: 'linkedin',
       label: 'LinkedIn',
-      url: 'https://linkedin.com/in/tu-usuario',
-      handle: '/in/tu-usuario',
+      url: 'https://www.linkedin.com/in/chaupin-sota-juan-pedro-2bb916332/',
+      handle: '/in/chaupin-sota-juan-pedro',
     },
     {
       platform: 'x',
       label: 'X / Twitter',
-      url: 'https://x.com/tu-usuario',
-      handle: '@tu-usuario',
+      url: 'https://x.com/Juandev21',
+      handle: '@Juandev21',
     },
     {
       platform: 'email',
       label: 'Email',
-      url: 'mailto:contacto@tudominio.dev',
-      handle: 'contacto@tudominio.dev',
+      url: 'mailto:juanchaupinsota@gmail.com',
+      handle: 'juanchaupinsota@gmail.com',
     },
   ],
 }

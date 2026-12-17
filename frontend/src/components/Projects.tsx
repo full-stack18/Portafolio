@@ -24,6 +24,7 @@ import {
   useState,
 } from 'react'
 import type { Project, ProjectCategory } from '../types/portfolio'
+import { BlurFade } from './BlurFade'
 import { TechIcon } from './TechIcon'
 
 interface ProjectsProps {
@@ -250,7 +251,8 @@ function ProjectCard({
   const glowX = useSpring(mouseX, BORDER_GLOW_SPRING)
   const glowY = useSpring(mouseY, BORDER_GLOW_SPRING)
 
-  const borderGlow = useMotionTemplate`radial-gradient(240px circle at ${glowX}px ${glowY}px, rgba(56, 189, 248, 0.55), rgba(14, 165, 233, 0.18) 45%, transparent 75%)`
+  const borderGlow = useMotionTemplate`radial-gradient(240px circle at ${glowX}px ${glowY}px, rgba(56, 189, 248, 0.55), rgba(34, 211, 238, 0.2) 45%, transparent 75%)`
+  const surfaceGlow = useMotionTemplate`radial-gradient(320px circle at ${glowX}px ${glowY}px, rgba(56, 189, 248, 0.09), rgba(34, 211, 238, 0.03) 45%, transparent 75%)`
 
   const handlePointerEnter = (event: PointerEvent<HTMLElement>) => {
     if (shouldReduceMotion || event.pointerType !== 'mouse') return
@@ -272,13 +274,31 @@ function ProjectCard({
 
   return (
     <motion.article
-      initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 14 }}
-      whileInView={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.15 }}
+      layout={!shouldReduceMotion}
+      initial={
+        shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 14, scale: 0.98 }
+      }
+      whileInView={
+        shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }
+      }
+      exit={
+        shouldReduceMotion
+          ? { opacity: 0, transition: { duration: 0.12 } }
+          : {
+              opacity: 0,
+              y: 8,
+              scale: 0.96,
+              transition: { duration: 0.18, ease: EASE_OUT },
+            }
+      }
+      viewport={{ once: true, amount: 0.12 }}
       transition={{
         duration: shouldReduceMotion ? 0.15 : 0.28,
         delay: shouldReduceMotion ? 0 : Math.min(index, 4) * 0.05,
         ease: EASE_OUT,
+        layout: shouldReduceMotion
+          ? { duration: 0 }
+          : { type: 'spring', duration: 0.36, bounce: 0.12 },
       }}
       onPointerEnter={handlePointerEnter}
       onPointerMove={handlePointerMove}
@@ -286,6 +306,15 @@ function ProjectCard({
         isFeaturedSpan ? 'lg:col-span-2' : ''
       }`}
     >
+      {/* Spotlight sutil en el fondo siguiendo el cursor (solo puntero fino) */}
+      {!shouldReduceMotion && (
+        <motion.div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-0 opacity-0 transition-opacity duration-[200ms] ease-[var(--ease-out)] [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100"
+          style={{ background: surfaceGlow }}
+        />
+      )}
+
       {/* Reflejo de luz sutil en el borde siguiendo el cursor (solo puntero fino) */}
       {!shouldReduceMotion && (
         <motion.div
@@ -305,11 +334,11 @@ function ProjectCard({
       {/* Brillo sutil superior al hacer hover con puntero fino */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-500/50 to-transparent opacity-0 transition-opacity duration-[200ms] ease-[var(--ease-out)] [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100 dark:via-sky-400/60"
+        className="pointer-events-none absolute inset-x-0 top-0 z-10 h-px bg-gradient-to-r from-transparent via-sky-500/50 to-transparent opacity-0 transition-opacity duration-[200ms] ease-[var(--ease-out)] [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100 dark:via-sky-400/60"
       />
 
       {/* Encabezado de tarjeta con 3 puntitos estilo macOS */}
-      <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-5 py-3">
+      <div className="relative z-[1] flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-5 py-3">
         <div className="flex shrink-0 items-center gap-1.5" aria-hidden="true">
           <span className="h-2.5 w-2.5 rounded-full bg-slate-300 transition-colors duration-[160ms] dark:bg-slate-700 [@media(hover:hover)_and_(pointer:fine)]:group-hover:bg-rose-500/80" />
           <span className="h-2.5 w-2.5 rounded-full bg-slate-300 transition-colors duration-[160ms] dark:bg-slate-700 [@media(hover:hover)_and_(pointer:fine)]:group-hover:bg-amber-500/80" />
@@ -333,7 +362,7 @@ function ProjectCard({
 
       {/* Cuerpo de la tarjeta */}
       <div
-        className={`flex flex-1 flex-col justify-between p-5 sm:p-6 ${
+        className={`relative z-[1] flex flex-1 flex-col justify-between p-5 sm:p-6 ${
           isFeaturedSpan ? 'lg:grid lg:grid-cols-12 lg:items-center lg:gap-7' : 'gap-5'
         }`}
       >
@@ -766,7 +795,6 @@ export function Projects({ projects }: ProjectsProps) {
   const [activeCategory, setActiveCategory] = useState<ProjectCategory>('all')
   const [selectedProject, setSelectedProject] = useState<Project | null>(null)
   const [navDirection, setNavDirection] = useState<1 | -1>(1)
-  const filterPillId = useId()
   const shouldReduceMotion = useReducedMotion()
 
   const filteredProjects =
@@ -833,7 +861,7 @@ export function Projects({ projects }: ProjectsProps) {
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
-          <div>
+          <BlurFade>
             <div className="inline-flex items-center gap-2 rounded-full border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] px-3 py-1 text-xs font-medium text-[var(--accent-soft-text)]">
               <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-primary)]" />
               <span>Proyectos seleccionados</span>
@@ -846,7 +874,7 @@ export function Projects({ projects }: ProjectsProps) {
             <p className="mt-2 max-w-xl text-sm leading-relaxed text-[var(--text-secondary)]">
               Sistemas construidos con foco en arquitectura modular, tipado estricto y detalles de implementación verificables.
             </p>
-          </div>
+          </BlurFade>
 
           {/* Barra segmentada de filtros */}
           <div
@@ -863,6 +891,7 @@ export function Projects({ projects }: ProjectsProps) {
                   key={filter.id}
                   type="button"
                   aria-pressed={isActive}
+                  data-cuelume-select=""
                   onClick={() => setActiveCategory(filter.id)}
                   className={`relative inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs transition-[color,transform] duration-[160ms] ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] ${
                     isActive
@@ -872,7 +901,7 @@ export function Projects({ projects }: ProjectsProps) {
                 >
                   {isActive && (
                     <motion.span
-                      layoutId={filterPillId}
+                      layoutId="projects-filter-pill"
                       aria-hidden="true"
                       transition={
                         shouldReduceMotion
@@ -899,22 +928,24 @@ export function Projects({ projects }: ProjectsProps) {
         </div>
 
         {/* Grid asimétrico de proyectos */}
-        <div className="mt-8 grid gap-6 lg:grid-cols-2">
-          {filteredProjects.map((project, index) => {
-            const isFeaturedSpan =
-              Boolean(project.featured && index === 0) ||
-              filteredProjects.length === 1
+        <div className="relative mt-8 grid gap-6 lg:grid-cols-2">
+          <AnimatePresence mode="popLayout">
+            {filteredProjects.map((project, index) => {
+              const isFeaturedSpan =
+                Boolean(project.featured && index === 0) ||
+                filteredProjects.length === 1
 
-            return (
-              <ProjectCard
-                key={project.id}
-                project={project}
-                index={index}
-                isFeaturedSpan={isFeaturedSpan}
-                onSelect={setSelectedProject}
-              />
-            )
-          })}
+              return (
+                <ProjectCard
+                  key={project.id}
+                  project={project}
+                  index={index}
+                  isFeaturedSpan={isFeaturedSpan}
+                  onSelect={setSelectedProject}
+                />
+              )
+            })}
+          </AnimatePresence>
         </div>
       </div>
 

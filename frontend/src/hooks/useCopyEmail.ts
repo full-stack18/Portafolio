@@ -1,3 +1,4 @@
+import { play } from 'cuelume'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 /**
@@ -27,6 +28,7 @@ export function useCopyEmail(onCopied?: () => void) {
       }
 
       setCopied(true)
+      play('success')
       onCopied?.()
 
       if (timeoutRef.current !== null) {
