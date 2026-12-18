@@ -184,7 +184,7 @@ export const projectsData: Project[] = [
       'Esta misma web: SPA modular en React + TypeScript con paleta de comandos Ctrl+K conectada a una API REST en Node.js.',
     category: 'fullstack',
     stack: ['React', 'TypeScript', 'Tailwind CSS', 'Node.js', 'Express'],
-    repoUrl: 'https://github.com/tu-usuario/pagina-web-personal',
+    repoUrl: 'https://github.com/full-stack18/Portafolio',
     liveUrl: '#inicio',
     featured: true,
     caseStudy: {

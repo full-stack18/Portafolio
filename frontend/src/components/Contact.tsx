@@ -38,6 +38,7 @@ const initialFormState: ContactFormData = {
   email: '',
   subject: '',
   message: '',
+  website: '',
 }
 
 const baseInputClassName =
@@ -179,8 +180,38 @@ export function Contact({ profile, onEmailCopied }: ContactProps) {
     setStatus('sending')
 
     try {
-      // Simulación local: en la Etapa 3 conectaremos este envío a POST /api/contact en Node.js.
-      await new Promise((resolve) => setTimeout(resolve, 600))
+      const response = await fetch('/api/contact', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          name: formData.name.trim(),
+          email: formData.email.trim(),
+          subject: formData.subject.trim(),
+          message: formData.message.trim(),
+          website: formData.website,
+        }),
+      })
+
+      const data = (await response.json().catch(() => null)) as {
+        ok?: boolean
+        error?: string
+        fields?: FieldErrors
+      } | null
+
+      if (!response.ok) {
+        if (data?.fields && Object.keys(data.fields).length > 0) {
+          setFieldErrors(data.fields)
+        }
+        setStatus('error')
+        setFeedback(
+          data?.error ||
+            'No se pudo enviar el mensaje. Inténtalo nuevamente.',
+        )
+        play('error')
+        return
+      }
 
       setStatus('sent')
       setFeedback('¡Gracias por tu mensaje! Te responderé lo antes posible.')
@@ -368,6 +399,24 @@ export function Contact({ profile, onEmailCopied }: ContactProps) {
               }
               className="space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-xs"
             >
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -left-[9999px] h-0 w-0 overflow-hidden opacity-0"
+            >
+              <label htmlFor="contact-website">Website</label>
+              <input
+                id="contact-website"
+                name="website"
+                type="text"
+                tabIndex={-1}
+                autoComplete="off"
+                value={formData.website}
+                onChange={(event) =>
+                  handleFieldChange('website', event.target.value)
+                }
+              />
+            </div>
+
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label
