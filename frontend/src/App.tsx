@@ -1,10 +1,9 @@
 import { bind, play, setTheme as setCuelumeTheme, type ThemeName } from 'cuelume'
 import Lenis from 'lenis'
 import { motion, useReducedMotion, useScroll, useSpring } from 'motion/react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { About } from './components/About'
-import { CommandPalette } from './components/CommandPalette'
 import { Contact } from './components/Contact'
 import { CopyToast } from './components/CopyToast'
 import { Footer } from './components/Footer'
@@ -19,6 +18,12 @@ import {
   skillGroups,
 } from './data/portfolioData'
 import type { CommandPaletteMode, ThemeMode } from './types/portfolio'
+
+const CommandPalette = lazy(() =>
+  import('./components/CommandPalette').then((module) => ({
+    default: module.CommandPalette,
+  })),
+)
 
 const THEME_STORAGE_KEY = 'theme'
 // Tema de sonido de cuelume: 'mech' | 'default' | 'bubble' | 'press'
@@ -56,6 +61,7 @@ function applyTheme(mode: ThemeMode) {
 
 function App() {
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false)
+  const [commandPaletteMounted, setCommandPaletteMounted] = useState(false)
   const commandPaletteOpenRef = useRef(commandPaletteOpen)
   const [commandPaletteMode, setCommandPaletteMode] =
     useState<CommandPaletteMode>('palette')
@@ -171,6 +177,7 @@ function App() {
   }
 
   const openCommandPalette = (mode: CommandPaletteMode = 'palette') => {
+    setCommandPaletteMounted(true)
     setCommandPaletteMode(mode)
     setCommandPaletteOpen(true)
   }
@@ -181,6 +188,7 @@ function App() {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault()
         if (!commandPaletteOpenRef.current) {
+          setCommandPaletteMounted(true)
           setCommandPaletteMode('palette')
           setCommandPaletteOpen(true)
           play('open')
@@ -336,17 +344,21 @@ function App() {
 
       <CopyToast visible={emailToastVisible} />
 
-      <CommandPalette
-        isOpen={commandPaletteOpen}
-        mode={commandPaletteMode}
-        onModeChange={setCommandPaletteMode}
-        onClose={() => setCommandPaletteOpen(false)}
-        theme={theme}
-        onChangeTheme={handleChangeTheme}
-        profile={developerProfile}
-        tools={masteredTools}
-        projects={projectsData}
-      />
+      {commandPaletteMounted && (
+        <Suspense fallback={null}>
+          <CommandPalette
+            isOpen={commandPaletteOpen}
+            mode={commandPaletteMode}
+            onModeChange={setCommandPaletteMode}
+            onClose={() => setCommandPaletteOpen(false)}
+            theme={theme}
+            onChangeTheme={handleChangeTheme}
+            profile={developerProfile}
+            tools={masteredTools}
+            projects={projectsData}
+          />
+        </Suspense>
+      )}
     </div>
   )
 }

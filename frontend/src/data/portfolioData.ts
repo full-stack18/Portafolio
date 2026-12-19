@@ -174,68 +174,70 @@ export const masteredTools: ToolItem[] = [
     level: 'Intermedio',
     summary: 'Control de versiones, ramas y flujos colaborativos.',
   },
+  {
+    name: 'Figma',
+    category: 'frontend',
+    level: 'Intermedio',
+    summary: 'Prototipado de interfaces, componentes reutilizables y sistemas de diseño.',
+  },
+  {
+    name: 'Canva',
+    category: 'frontend',
+    level: 'Intermedio',
+    summary: 'Diseño visual rápido para presentaciones, recursos gráficos y branding.',
+  },
 ]
 
 export const projectsData: Project[] = [
   {
     id: 'dev-portfolio-api',
-    title: 'Portafolio Full-Stack + API de Contacto',
+    title: 'Portafolio Personal + API Serverless de Contacto',
     shortDescription:
-      'Esta misma web: SPA modular en React + TypeScript con paleta de comandos Ctrl+K conectada a una API REST en Node.js.',
+      'SPA modular en React + TypeScript con paleta de comandos Ctrl+K, optimización de bundle y función serverless en Vercel + Resend para contacto.',
     category: 'fullstack',
-    stack: ['React', 'TypeScript', 'Tailwind CSS', 'Node.js', 'Express'],
+    stack: ['React', 'TypeScript', 'Tailwind CSS', 'Node.js'],
     repoUrl: 'https://github.com/full-stack18/Portafolio',
     liveUrl: '#inicio',
     featured: true,
     caseStudy: {
       problem:
-        'La mayoría de portafolios son páginas estáticas que no demuestran dominio real de arquitectura cliente-servidor ni manejo de estado complejo.',
+        'La mayoría de portafolios son páginas estáticas que no muestran validación real de lado servidor, optimización de rendimiento ni pruebas automatizadas.',
       solution:
-        'Separación clara entre frontend tipado en React/Vite y backend independiente en Node.js con validación de formularios, estado del servidor y paleta de comandos rápida.',
+        'Frontend modular en React/Vite conectado a una función serverless (api/contact.ts) en Vercel con Resend, validación compartida (frontend/backend), honeypot anti-spam, tests en Vitest y paleta de comandos rápida.',
       architectureNotes: [
-        'Capa de tipos compartidos y componentes desacoplados de los datos.',
-        'Atajos globales de teclado (Ctrl+K) con limpieza de listeners en useEffect.',
-        'Backend preparado para validar envíos y proteger credenciales vía .env.',
+        'Capa de tipos compartidos, componentes desacoplados y code splitting con React.lazy + Vite.',
+        'Función serverless en Vercel + Resend con validación de email compartida, honeypot y credenciales en variables de entorno.',
+        'Pruebas unitarias con Vitest para la validación de correos y la lógica de la API de contacto, además de atajos globales (Ctrl+K).',
       ],
     },
   },
   {
-    id: 'taskflow-dashboard',
-    title: 'TaskFlow — Gestor de Tareas por Prioridad',
+    id: 'dlidia-sistema-ventas',
+    title: "Chifa Pollería D'Lidia - Sistema de Ventas y Pedidos",
     shortDescription:
-      'Aplicación de productividad con filtros en tiempo real, estados persistentes y diseño limpio orientado a teclado.',
-    category: 'frontend',
-    stack: ['React', 'TypeScript', 'Tailwind CSS', 'Vite'],
-    repoUrl: 'https://github.com/tu-usuario/taskflow-app',
+      'Sistema integral de ventas, pedidos en línea, cocina, caja, reparto y analítica en tiempo real con REST, WebSockets y arquitectura por capas.',
+    category: 'fullstack',
+    stack: [
+      'Next.js',
+      'React',
+      'TypeScript',
+      'Tailwind CSS',
+      'Node.js',
+      'Express',
+      'PostgreSQL',
+    ],
+    repoUrl: 'https://github.com/full-stack18/dlidia-sistema-ventas',
+    featured: true,
     caseStudy: {
       problem:
-        'Los gestores tradicionales suelen sobrecargar la interfaz y dificultar el filtrado rápido por estado o etiqueta.',
+        'Un restaurante con atención en salón, pedidos en línea y delivery requiere coordinar caja, cocina y motorizados en tiempo real, evitando pérdidas de comandas y estados inconsistentes.',
       solution:
-        'Interfaz minimalista con estado derivado (sin duplicar arrays filtrados) y tipado estricto para transiciones entre estados.',
+        'Arquitectura cliente-servidor desacoplada (dlidia-backend en Node.js/Express 5 + Socket.IO + PostgreSQL y dlidia-frontend en Next.js 16/React 19) con vistas públicas (/, /seguimiento/[id], /ubicacion) y paneles internos por rol (/admin, /analitica, /caja, /cocina, /motorizado).',
       architectureNotes: [
-        'Cálculo de métricas y filtros mediante funciones puras en lugar de efectos.',
-        'Uso de tipos unión discriminados para acciones del tablero.',
-        'Diseño responsive con CSS Grid en Tailwind.',
-      ],
-    },
-  },
-  {
-    id: 'auth-rate-limiter-api',
-    title: 'API REST Segura con Rate Limiting',
-    shortDescription:
-      'Servicio backend en Node.js con validación de esquemas, manejo centralizado de errores y protección contra abuso de peticiones.',
-    category: 'backend',
-    stack: ['Node.js', 'TypeScript', 'Express', 'REST'],
-    repoUrl: 'https://github.com/tu-usuario/node-secure-api',
-    caseStudy: {
-      problem:
-        'Las APIs sin validación estricta ni límites de peticiones quedan expuestas a datos corruptos y saturación.',
-      solution:
-        'Pipeline de middlewares encadenados para validar entradas antes de llegar al controlador y responder siempre con formatos JSON consistentes.',
-      architectureNotes: [
-        'Middleware global de errores con códigos HTTP semánticos (400, 429, 500).',
-        'Variables de entorno tipadas al arrancar el servidor (fail-fast).',
-        'Estructura separada en routes, controllers y services.',
+        'Backend por capas (routes, controllers, services, repositories, validators, middleware) con JWT, loginRateLimit y validación de esquemas Zod.',
+        'Máquina de estados (pedidoStateMachine.js) y reglas de negocio (pedidoRules.js) cubiertas con pruebas unitarias en dlidia-backend/test/.',
+        'Sincronización en tiempo real mediante Socket.IO y migraciones SQL en PostgreSQL (estados de delivery y promociones con vigencia).',
+        'Entrega reproducible en un clic con scripts iniciar_sistema.bat (Windows) e iniciar_sistema.sh (Linux/macOS).',
       ],
     },
   },

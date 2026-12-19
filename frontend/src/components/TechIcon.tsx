@@ -1,6 +1,8 @@
 import { Code2 } from 'lucide-react'
+import canvaIcon from '../assets/tech/canva.svg'
 import dockerIcon from '../assets/tech/docker.svg'
 import expressIcon from '../assets/tech/express.svg'
+import figmaIcon from '../assets/tech/figma.svg'
 import gitIcon from '../assets/tech/git.svg'
 import githubIcon from '../assets/tech/github.svg'
 import javaIcon from '../assets/tech/java.svg'
@@ -43,6 +45,8 @@ const TECH_ICONS: Record<string, IconAsset> = {
   git: { src: gitIcon },
   github: { src: githubIcon, invertInDark: true },
   vite: { src: vitejsIcon },
+  figma: { src: figmaIcon },
+  canva: { src: canvaIcon },
 }
 
 function resolveKey(raw: string): string {
@@ -62,6 +66,8 @@ function resolveKey(raw: string): string {
   if (raw.includes('github')) return 'github'
   if (raw.includes('git')) return 'git'
   if (raw.includes('vite')) return 'vite'
+  if (raw.includes('figma')) return 'figma'
+  if (raw.includes('canva')) return 'canva'
   if (raw.includes('rest')) return 'rest'
   return raw
 }

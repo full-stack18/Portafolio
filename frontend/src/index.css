@@ -175,6 +175,16 @@ body {
   .marquee-track-duplicate {
     display: none;
   }
+
+  .pokemon-walk {
+    animation: none;
+    transform: none;
+  }
+
+  .pokemon-walk-sprite {
+    animation: none;
+    background-position: 0 -160px;
+  }
 }
 
 @keyframes marquee-scroll {
@@ -310,4 +320,84 @@ body {
     linear-gradient(#fff 0 0);
   mask-composite: exclude;
   animation: border-beam-spin 7s linear infinite;
+}
+
+.pixel-sprite {
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+}
+
+.pokemon-rail {
+  margin-bottom: -1.625rem; /* -26px constante para evitar salto vertical al alternar forma */
+}
+
+@media (min-width: 640px) {
+  .pokemon-rail {
+    margin-bottom: -1.875rem; /* -30px */
+  }
+}
+
+.pokemon-walk {
+  --pokemon-frame-width: 64px;
+  --pokemon-strip-width: 256px;
+  --pokemon-offset-y: 6px; /* Compensa los 6px extra de transparencia inferior de Gengar normal */
+  animation: pokemon-walk-path 10.8s linear infinite;
+  will-change: transform;
+}
+
+.dark .pokemon-rail:not([data-pokemon-form="normal"]) .pokemon-walk,
+.pokemon-rail[data-pokemon-form="mega-shiny"] .pokemon-walk {
+  --pokemon-frame-width: 80px;
+  --pokemon-strip-width: 320px;
+  --pokemon-offset-y: 0px;
+}
+
+.pokemon-walk-sprite {
+  position: relative;
+  top: var(--pokemon-offset-y);
+  display: block;
+  width: var(--pokemon-frame-width);
+  height: 80px;
+  background-repeat: no-repeat;
+  background-size: var(--pokemon-strip-width) 640px; /* PMD Walk-Anim escalado 2x exacto (4x8 frames) */
+  background-position: 0 -160px; /* Fila derecha (row 2 * 80px) */
+  background-image: url('./assets/gengar-walk.png');
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+  animation:
+    pokemon-sprite-steps 0.9s steps(4) infinite,
+    pokemon-sprite-facing 10.8s steps(1, end) infinite;
+}
+
+.dark .pokemon-rail:not([data-pokemon-form="normal"]) .pokemon-walk-sprite,
+.pokemon-rail[data-pokemon-form="mega-shiny"] .pokemon-walk-sprite {
+  background-image: url('./assets/mega-gengar-shiny-walk.png');
+}
+
+@keyframes pokemon-walk-path {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(calc(100% - var(--pokemon-frame-width)));
+  }
+}
+
+@keyframes pokemon-sprite-facing {
+  0% {
+    background-position-y: -160px; /* Fila derecha (row 2 * 80px) */
+  }
+  50% {
+    background-position-y: -480px; /* Fila izquierda (row 6 * 80px) */
+  }
+}
+
+@keyframes pokemon-sprite-steps {
+  from {
+    background-position-x: 0;
+  }
+  to {
+    background-position-x: calc(var(--pokemon-strip-width) * -1);
+  }
 }

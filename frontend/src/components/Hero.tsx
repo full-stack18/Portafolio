@@ -1,3 +1,4 @@
+import { play } from 'cuelume'
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react'
 import { motion, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform } from 'motion/react'
 import { ArrowRight, CodeXml, Terminal } from 'lucide-react'
@@ -193,6 +194,10 @@ interface HeroProps {
 
 export function Hero({ profile, onOpenCommandPalette }: HeroProps) {
   const [avatarError, setAvatarError] = useState(false)
+  const [isDarkTheme, setIsDarkTheme] = useState(
+    () => typeof document !== 'undefined' && document.documentElement.classList.contains('dark'),
+  )
+  const [pokemonFormOverride, setPokemonFormOverride] = useState<'normal' | 'mega-shiny' | null>(null)
   const heroRef = useRef<HTMLElement>(null)
   const spotlightRef = useRef<HTMLDivElement>(null)
   const rafRef = useRef<number | null>(null)
@@ -222,6 +227,34 @@ export function Hero({ profile, onOpenCommandPalette }: HeroProps) {
   const projectsMagnetic = useMagneticButton(shouldReduceMotion)
   const contactMagnetic = useMagneticButton(shouldReduceMotion)
   const terminalMagnetic = useMagneticButton(shouldReduceMotion)
+
+  useEffect(() => {
+    const root = document.documentElement
+    let previousIsDark = root.classList.contains('dark')
+
+    const observer = new MutationObserver(() => {
+      const nextIsDark = root.classList.contains('dark')
+      if (nextIsDark !== previousIsDark) {
+        previousIsDark = nextIsDark
+        setIsDarkTheme(nextIsDark)
+        setPokemonFormOverride(null)
+      }
+    })
+
+    observer.observe(root, { attributes: true, attributeFilter: ['class'] })
+    return () => observer.disconnect()
+  }, [])
+
+  const currentPokemonForm = pokemonFormOverride ?? (isDarkTheme ? 'mega-shiny' : 'normal')
+  const pokemonLabel =
+    currentPokemonForm === 'mega-shiny'
+      ? 'Mega Gengar shiny (clic para volver a Gengar)'
+      : 'Gengar (clic para cambiar a Mega Gengar shiny)'
+
+  const handleTogglePokemonForm = () => {
+    play('select')
+    setPokemonFormOverride(currentPokemonForm === 'mega-shiny' ? 'normal' : 'mega-shiny')
+  }
 
   useEffect(() => {
     return () => {
@@ -295,12 +328,36 @@ export function Hero({ profile, onOpenCommandPalette }: HeroProps) {
       >
         {/* Columna izquierda: presentación principal */}
         <div className="lg:col-span-7">
-          <div className="inline-flex items-center gap-2 rounded-full border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] px-3.5 py-1 text-xs font-medium text-[var(--accent-soft-text)]">
-            <span className="h-2 w-2 rounded-full bg-[var(--accent-primary)]" />
-            <span>{profile.availability}</span>
+          <div className="relative inline-block max-w-full">
+            <div
+              data-pokemon-form={pokemonFormOverride ?? undefined}
+              className="pokemon-rail relative z-10 flex w-full leading-none"
+            >
+              <div className="pokemon-walk pointer-events-none w-full">
+                <button
+                  type="button"
+                  onClick={handleTogglePokemonForm}
+                  aria-label={pokemonLabel}
+                  title={pokemonLabel}
+                  className="pointer-events-auto group inline-flex cursor-pointer items-end border-0 bg-transparent p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] focus-visible:ring-offset-4 focus-visible:ring-offset-[var(--bg-canvas)]"
+                >
+                  <span
+                    role="img"
+                    aria-hidden="true"
+                    className="pokemon-walk-sprite pixel-sprite select-none transition-transform duration-150 ease-[var(--ease-out)] group-active:scale-95 motion-reduce:transform-none"
+                  />
+                </button>
+              </div>
+            </div>
+            <span
+              aria-hidden="true"
+              className="invisible block h-0 overflow-hidden whitespace-nowrap text-4xl font-bold tracking-tight sm:text-5xl"
+            >
+              Hola, soy
+            </span>
           </div>
 
-          <h1 className="mt-6 text-4xl font-bold leading-tight tracking-tight text-[var(--text-primary)] sm:text-5xl">
+          <h1 className="text-4xl font-bold leading-tight tracking-tight text-[var(--text-primary)] sm:text-5xl">
             Hola, soy
             <span className="mt-1.5 block font-pixel text-5xl font-semibold leading-[1.05] tracking-[-0.02em] sm:text-6xl">
               <DecryptedText
@@ -433,7 +490,7 @@ export const profile: Developer = {
               </pre>
 
               <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] px-4 py-2.5 text-xs text-[var(--text-muted)]">
-                <span>API Backend: lista para Etapa 3</span>
+                <span>API de contacto: activa (Vercel + Resend)</span>
                 <span className="font-mono text-[var(--accent-primary)]">TS strict: ON</span>
               </div>
             </motion.div>
